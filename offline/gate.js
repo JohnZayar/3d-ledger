@@ -15,7 +15,15 @@
 (function () {
   var PUB = 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAECmHe8rKGM3xv4VCKtrg1CyNkeCl0rZfWSbZDX9R1LgslGQqbWxEq10N8UaZI6meL3CXqrq78dgXN4+vqMZux6w==';
   var APP = '3D';
-  var K = { id: 'off3d_install_id', act: 'off3d_activated', pin: 'off3d_pin_hash', lic: 'off3d_license' };
+  var K = { id: 'off3d_install_id', act: 'off3d_activated', pin: 'off3d_pin_hash', lic: 'off3d_license', unl: 'off3d_unlocked_until' };
+  /* Pho Nov 28: the PIN stays unlocked for 24 hours after a correct entry,
+     so leaving the app to copy something and coming back does NOT ask for
+     the PIN again (Android may kill + restart the WebView while away).
+     It only locks again after the work is done (next day). The app stays
+     at the entry screen where it was left. The license gate is untouched. */
+  var UNLOCK_MS = 24 * 60 * 60 * 1000;
+  function unlocked() { var t = Number(ls(K.unl) || 0); return t > Date.now(); }
+  function markUnlocked() { set(K.unl, String(Date.now() + UNLOCK_MS)); }
   function ls(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   function installId() {
@@ -130,7 +138,7 @@
       var p1 = $('gatePin1').value || '', p2 = $('gatePin2').value || '';
       if (!/^\d{4,}$/.test(p1)) { setErr('PIN က ဂဏန်း ၄ လုံးအထက် ဖြစ်ရမယ်'); return; }
       if (p1 !== p2) { setErr('PIN ၂ ခု မတူဘူး'); return; }
-      shaHex('off3dpin:' + p1).then(function (h) { set(K.pin, h); hide(); });
+      shaHex('off3dpin:' + p1).then(function (h) { set(K.pin, h); markUnlocked(); hide(); });
     });
   }
   function renderPinEntry() {
@@ -141,7 +149,7 @@
     function go() {
       var p = $('gatePin').value || '';
       shaHex('off3dpin:' + p).then(function (h) {
-        if (h === ls(K.pin)) hide();
+        if (h === ls(K.pin)) { markUnlocked(); hide(); }
         else setErr('PIN မှားနေတယ်');
       });
     }
@@ -157,14 +165,14 @@
          expired trial could silently regain permanent access. */
       show('<div class="gate-card">' + LOGO + '<h2>3D <span class="g">MASTER</span></h2><div class="gate-sub">စစ်နေတယ်…</div></div>');
       checkLicense(lic).then(function (r) {
-        if (r.ok) { if (!ls(K.pin)) renderSetPin(); else renderPinEntry(); }
+        if (r.ok) { if (!ls(K.pin)) renderSetPin(); else if (unlocked()) hide(); else renderPinEntry(); }
         else if (r.reason === 'expired') renderActivation(true);
         else renderActivation(false);
       });
       return;
     }
     /* Grandfathered: activated under the old scheme, no new license stored. */
-    if (ls(K.act) === '1') { if (!ls(K.pin)) renderSetPin(); else renderPinEntry(); return; }
+    if (ls(K.act) === '1') { if (!ls(K.pin)) renderSetPin(); else if (unlocked()) hide(); else renderPinEntry(); return; }
     renderActivation(false);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
