@@ -1,4 +1,4 @@
-/* 3D Master Offline v2.10 - phone-local only, no network (localStorage, PIN/license gate via gate.js). Ported from web Master v58 + parser v27. Network/sync code stripped; Master's own people, ledger, vouchers and limits kept. */
+/* 3D Master Offline v2.14 - phone-local only, no network (localStorage, PIN/license gate via gate.js). Ported from web Master v58 + parser v27. Network/sync code stripped; Master's own people, ledger, vouchers and limits kept. */
 (function () {
   'use strict';
   var LS_KEY = '3dMasterV1';
@@ -346,6 +346,50 @@
   $('board').addEventListener('input', hideExcl);
   $('entryPerson').addEventListener('change', hideExcl);
   $('entryPerson').addEventListener('change', onEntryPersonChange);
+
+  /* ---------- paste (v2.14, Pho Dec 9: Paste + Share + Print, same as
+     2D Agent Offline v1.0.17 / Football Ledger v2.64) ----------
+     The APK's WebView never grants navigator.clipboard.readText(), so a
+     JS Paste always failed there (web only). Order: (a) native bridge
+     DeviceBridge.getClipboardText, (b) navigator.clipboard.readText(),
+     (c) long-press hint. Read ONLY on Paste tap — opening the board,
+     typing, or saving must NEVER pull clipboard text on its own, and
+     nothing auto-inserts (Pho: "တန်းထည့်တော့ ဘာဖြစ်ဖြစ် Paste မချလဲ
+     ဝင်နေတာပဲ"). A bridge string (even "") is authoritative — an empty
+     clipboard pastes nothing and does NOT fall through to readText;
+     only a missing/throwing bridge falls through. (Pho's Dec 9 order
+     to add Paste here SUPERSEDES the Oct 25 "long-press paste only, no
+     paste button" rule for this app.) */
+  function pasteToBoard() {
+    function done() { parseBoard(); $('board').focus(); }
+    function hint() { $('entryStatus').textContent = 'Paste မရပါ — စာကို long-press နဲ့ paste လုပ်ပါ'; }
+    var text = null;
+    try {
+      if (window.DeviceBridge && typeof window.DeviceBridge.getClipboardText === 'function') {
+        text = window.DeviceBridge.getClipboardText();
+      }
+    } catch (e) { text = null; }
+    if (typeof text === 'string') {
+      if (text) {
+        var b = $('board');
+        b.value = (b.value ? b.value + '\n' : '') + text;
+      }
+      done();
+      return;
+    }
+    // Web path: navigator.clipboard.readText() (asks permission in Chrome).
+    if (navigator.clipboard && typeof navigator.clipboard.readText === 'function') {
+      navigator.clipboard.readText().then(function (t) {
+        if (t) {
+          var b2 = $('board');
+          b2.value = (b2.value ? b2.value + '\n' : '') + t;
+        }
+        done();
+      }, function () { hint(); });
+    } else hint();
+  }
+  on('pasteBtn', 'click', pasteToBoard);
+  window.pasteToBoard = pasteToBoard; // harness + console
 
   /* Long-press a preview/badbox row to delete that board line (Pho, Oct 24):
      hold ~0.5s on a row and the line is gone — no confirm, like the
@@ -717,6 +761,178 @@
     } else fallback();
   }
   $('voucherPerson').addEventListener('change', renderVoucher);
+
+  /* ---------- voucher share / print (v2.14, Pho Dec 9: same as
+     2D Agent Offline v1.0.17 / Football Ledger v2.64) ----------
+     Share sends a receipt PNG of ONE NO batch (canvas, white bg, black
+     text, bordered — same numbers/amounts/Total as the voucher text).
+     3D voucher groups are expanded to per-number rows in pair order
+     (the stored record order), group by group, exactly like the
+     on-screen voucher expansion. Fallback chain: image share ->
+     text share -> copy fallback. A cancelled share sheet returns
+     without falling through. Print builds the print-only receipt
+     into #printArea and calls window.print() — the system print
+     dialog, the path Pho already confirmed prints to the small
+     thermal printer. No shell: the receipt is built first, then
+     window.print() runs. */
+  var vshareModels = {};
+  function buildVoucherReceiptModel(no) {
+    var m = vshareModels[no];
+    if (!m) return null;
+    return {
+      title: '🧾 ဘောက်ချာ',
+      sub: fmtDate(m.date) + ' · NO ' + m.no,
+      sections: [{ head: m.person, groups: m.groups.map(function (g) { return { label: g.label, rows: g.rows, total: '' }; }) }],
+      total: m.total
+    };
+  }
+  function drawReceiptImage(model) {
+    try {
+      if (!model || typeof document === 'undefined') return null;
+      var canvas = document.createElement('canvas');
+      var ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      var W = 600, PAD = 30, LW = W - PAD * 2;
+      var fontTitle = 'bold 36px sans-serif';
+      var fontSub = '26px sans-serif';
+      var fontHead = 'bold 31px sans-serif';
+      var fontLabel = '27px sans-serif';
+      var fontRow = '30px monospace';
+      var fontTotal = 'bold 33px sans-serif';
+      var left = function (text, y, font) { ctx.font = font; ctx.textAlign = 'left'; ctx.fillText(text, PAD, y); };
+      var right = function (text, y, font) { ctx.font = font; ctx.textAlign = 'right'; ctx.fillText(text, PAD + LW, y); };
+      var center = function (text, y, font) { ctx.font = font; ctx.textAlign = 'center'; ctx.fillText(text, W / 2, y); };
+      var sep = function (y) {
+        ctx.strokeStyle = '#000'; ctx.lineWidth = 2;
+        if (ctx.setLineDash) ctx.setLineDash([8, 6]);
+        ctx.beginPath(); ctx.moveTo(PAD, y); ctx.lineTo(PAD + LW, y); ctx.stroke();
+        if (ctx.setLineDash) ctx.setLineDash([]);
+      };
+      var lines = [];
+      var add = function (h, fn) { lines.push({ h: h, fn: fn }); };
+      var fitFont = function (font, text, maxW) {
+        if (!ctx.measureText) return font;
+        var f = font;
+        var m = f.match(/(\d+)px/);
+        var size = m ? parseInt(m[1], 10) : 30;
+        ctx.font = f;
+        while (size > 18 && ctx.measureText(text).width > maxW) {
+          size -= 2;
+          f = font.replace(/(\d+)px/, size + 'px');
+          ctx.font = f;
+        }
+        return f;
+      };
+      add(48, function (y) { center(model.title, y + 37, fontTitle); });
+      if (model.sub) add(36, function (y) { center(model.sub, y + 28, fontSub); });
+      add(16, function (y) { sep(y + 8); });
+      model.sections.forEach(function (sec, si) {
+        if (si > 0) add(16, function (y) { sep(y + 8); });
+        if (sec.head) add(42, function (y) { left(sec.head, y + 32, fitFont(fontHead, sec.head, LW)); });
+        sec.groups.forEach(function (g) {
+          if (g.label) add(36, function (y) { left(g.label, y + 28, fontLabel); });
+          g.rows.forEach(function (r) { add(38, function (y) { left(r.num, y + 30, fontRow); right(r.amt, y + 30, fontRow); }); });
+          if (g.total) add(46, function (y) { sep(y + 6); left('Total', y + 36, fontTotal); right(g.total, y + 36, fontTotal); });
+        });
+      });
+      if (model.total) {
+        add(18, function (y) { sep(y + 9); });
+        add(48, function (y) { left('စုစုပေါင်း', y + 37, fontTotal); right(model.total, y + 37, fontTotal); });
+      }
+      var H = PAD * 2 + lines.reduce(function (s, l) { return s + l.h; }, 0);
+      canvas.width = W; canvas.height = H;
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.strokeRect(6, 6, W - 12, H - 12);
+      ctx.fillStyle = '#000';
+      var y = PAD;
+      lines.forEach(function (l) { l.fn(y); y += l.h; });
+      var url = canvas.toDataURL('image/png');
+      return (typeof url === 'string' && url.indexOf('data:image/png') === 0 && url.length > 100) ? url : null;
+    } catch (e) { return null; }
+  }
+  function dataUrlToBlob(dataUrl) {
+    var comma = dataUrl.indexOf(',');
+    var b64 = comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl;
+    var bin = atob(b64);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type: 'image/png' });
+  }
+  // Share order: (a) APK bridge DeviceBridge.shareText FIRST —
+  // navigator.share does NOT exist in a bare file:// WebView, so a JS
+  // Share would only ever copy in the APK; (b) Web Share (Chrome/https);
+  // (c) copy fallback. A cancelled Web Share sheet returns 'cancelled'
+  // without falling through to copy — the user chose not to share.
+  function shareTextBest(text, title, btn) {
+    function done(ok) {
+      if (!btn) return;
+      var old = btn.textContent;
+      btn.textContent = ok ? 'ပို့ပြီး' : 'မရပါ';
+      setTimeout(function () { btn.textContent = old; }, 1500);
+    }
+    if (typeof window !== 'undefined' && window.DeviceBridge && typeof window.DeviceBridge.shareText === 'function') {
+      try { window.DeviceBridge.shareText(text); done(true); return Promise.resolve('bridge'); } catch (e) { /* fall through */ }
+    }
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      return navigator.share({ title: title, text: text }).then(function () { done(true); return 'web'; }, function () { return 'cancelled'; });
+    }
+    copyVoucherText(text, btn);
+    return Promise.resolve('copy');
+  }
+  function shareImageBest(dataUrl, fileName, text, title, btn) {
+    if (typeof window !== 'undefined' && window.DeviceBridge && typeof window.DeviceBridge.shareImage === 'function') {
+      try { if (window.DeviceBridge.shareImage(dataUrl, fileName)) { if (btn) { var old = btn.textContent; btn.textContent = 'ပို့ပြီး'; setTimeout(function () { btn.textContent = old; }, 1500); } return Promise.resolve('bridge-image'); } } catch (e) { /* fall through */ }
+    }
+    try {
+      if (typeof navigator !== 'undefined' && navigator.share && navigator.canShare) {
+        var FileCtor = (typeof File !== 'undefined') ? File : (typeof window !== 'undefined' ? window.File : undefined);
+        if (FileCtor) {
+          var file = new FileCtor([dataUrlToBlob(dataUrl)], fileName, { type: 'image/png' });
+          if (navigator.canShare({ files: [file] })) {
+            return navigator.share({ files: [file], title: title }).then(function () { return 'web-image'; }, function () { return 'cancelled'; });
+          }
+        }
+      }
+    } catch (e) { /* File construction failed — fall through to text share */ }
+    return shareTextBest(text, title, btn);
+  }
+  function shareVoucherBatch(no, btn) {
+    var text = vcopyTexts[no];
+    if (!text) return Promise.resolve('no-voucher');
+    var model = buildVoucherReceiptModel(no);
+    var dataUrl = model ? drawReceiptImage(model) : null;
+    if (dataUrl) return shareImageBest(dataUrl, 'voucher.png', text, '🧾 ဘောက်ချာ', btn);
+    return shareTextBest(text, '🧾 ဘောက်ချာ', btn);
+  }
+  function printVoucherBatch(no, btn) {
+    var m = vshareModels[no];
+    var area = $('printArea');
+    if (!m || !area) return false;
+    var body = '';
+    m.groups.forEach(function (g) {
+      body += '<div class="pr-batch">' + esc(g.label) + '</div>' +
+        '<table class="pr-table"><thead><tr><th>ဂဏန်း</th><th>ပမာဏ</th></tr></thead><tbody>' +
+        g.rows.map(function (r) { return '<tr><td>' + esc(r.num) + '</td><td>' + esc(r.amt) + '</td></tr>'; }).join('') +
+        '</tbody></table>';
+    });
+    area.innerHTML =
+      '<div class="print-receipt">' +
+        '<div class="pr-title">🧾 ဘောက်ချာ</div>' +
+        '<div class="pr-sub">' + esc(fmtDate(m.date)) + ' · NO ' + m.no + '</div>' +
+        '<div class="pr-line"></div>' +
+        '<div class="pr-player">' + esc(m.person) + '</div>' + body +
+        '<div class="pr-line"></div>' +
+        '<div class="pr-total"><span>စုစုပေါင်း</span><span>' + esc(m.total) + '</span></div>' +
+      '</div>';
+    window.print();
+    return true;
+  }
+  window.drawReceiptImage = drawReceiptImage; // harness + console
+  window.shareImageBest = shareImageBest; // harness + console
+  window.shareTextBest = shareTextBest; // harness + console
+  window.buildVoucherReceiptModel = buildVoucherReceiptModel; // harness + console
+  window.shareVoucherBatch = shareVoucherBatch; // harness + console
+  window.printVoucherBatch = printVoucherBatch; // harness + console
   function renderVoucher() {
     var s = sess();
     var vtset = toteSetOf(s);
@@ -762,7 +978,18 @@
       });
       body += '<tr class="vtot"><td colspan="2">Total ' + fmt(total) + '</td></tr>';
       vcopyTexts[b.no] = ($('voucherPerson').selectedOptions[0] ? $('voucherPerson').selectedOptions[0].textContent : '') + '\n' + (s.date || '') + '\nNO ' + b.no + '\n' + tlines.join('\n') + '\nTotal ' + fmt(total);
-      html += '<div class="vbatch"><div class="vhead">NO ' + b.no + '<button class="vcopy" data-no="' + b.no + '" style="float:right;background:#3a3b41;color:#ffd970;border:1px solid #55565e;border-radius:6px;padding:2px 10px;font-size:12px;font-weight:700">Copy</button></div>' +
+      // v2.14 share/print model: one group per typed line, expanded to
+      // per-number rows in stored (pair) order, group by group.
+      vshareModels[b.no] = {
+        person: ($('voucherPerson').selectedOptions[0] ? $('voucherPerson').selectedOptions[0].textContent : ''),
+        date: s.date || '', no: b.no, total: fmt(total),
+        groups: b.lines.map(function (lineRecs) {
+          var lb = lineRecs[0].formula;
+          if (lineRecs[0].isFormula || lineRecs.length > 1) lb += ' (' + lineRecs.length + ')';
+          return { label: lb, rows: lineRecs.map(function (r) { return { num: r.number, amt: fmt(r.amount) }; }) };
+        })
+      };
+      html += '<div class="vbatch"><div class="vhead">NO ' + b.no + '<span class="vbtns"><button class="vbtn vcopy" data-no="' + b.no + '">Copy</button><button class="vbtn vshare" data-no="' + b.no + '">မျှဝေမည်</button><button class="vbtn vprint" data-no="' + b.no + '">ပုံနှိပ်မည်</button></span></div>' +
         '<table class="vt">' + body + '</table></div>';
     });
     box.innerHTML = html;
@@ -771,6 +998,12 @@
         var t = vcopyTexts[btn.getAttribute('data-no')];
         if (t) copyVoucherText(t, btn);
       });
+    });
+    box.querySelectorAll('.vshare').forEach(function (btn) {
+      btn.addEventListener('click', function () { shareVoucherBatch(btn.getAttribute('data-no'), btn); });
+    });
+    box.querySelectorAll('.vprint').forEach(function (btn) {
+      btn.addEventListener('click', function () { printVoucherBatch(btn.getAttribute('data-no'), btn); });
     });
     box.querySelectorAll('.vline').forEach(function (tr) {
       tr.addEventListener('click', function () {
