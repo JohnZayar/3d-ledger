@@ -1,4 +1,4 @@
-/* 3D Master Offline v2.15 - phone-local only, no network (localStorage, PIN/license gate via gate.js). Ported from web Master v58 + parser v27. Network/sync code stripped; Master's own people, ledger, vouchers and limits kept. */
+/* 3D Master Offline v2.16 - phone-local only, no network (localStorage, PIN/license gate via gate.js). Ported from web Master v58 + parser v27. Network/sync code stripped; Master's own people, ledger, vouchers and limits kept. */
 (function () {
   'use strict';
   var LS_KEY = '3dMasterV1';
@@ -976,7 +976,7 @@
         }).join('');
         body += '<tr id="' + xid + '" style="display:none"><td class="xpand" colspan="2"><div class="xgrid">' + chips + '</div></td></tr>';
       });
-      body += '<tr class="vtot"><td colspan="2">Total ' + fmt(total) + '</td></tr>';
+      body += '<tr class="vtot"><td>Total</td><td class="amt"><span class="vbtns vbtns-total"><button class="vbtn vcopy" data-no="' + b.no + '" aria-label="Copy" title="Copy">📋</button><button class="vbtn vshare" data-no="' + b.no + '" aria-label="မျှဝေမည်" title="မျှဝေမည်">📤</button><button class="vbtn vprint" data-no="' + b.no + '" aria-label="ပုံနှိပ်မည်" title="ပုံနှိပ်မည်">🖨️</button></span> ' + fmt(total) + '</td></tr>';
       vcopyTexts[b.no] = ($('voucherPerson').selectedOptions[0] ? $('voucherPerson').selectedOptions[0].textContent : '') + '\n' + (s.date || '') + '\nNO ' + b.no + '\n' + tlines.join('\n') + '\nTotal ' + fmt(total);
       // v2.14 share/print model: one group per typed line, expanded to
       // per-number rows in stored (pair) order, group by group.
@@ -989,11 +989,12 @@
           return { label: lb, rows: lineRecs.map(function (r) { return { num: r.number, amt: fmt(r.amount) }; }) };
         })
       };
-      // v2.15 rev: buttons stay at the TOP as SMALL icons (Pho Dec 9 13:08:
-      // "အပေါ်မှာပဲ ပုံသေးသေးလေး" — top, small icons; the under-voucher
-      // big-icon placement is rejected). Icon-only, FL v2.65 size (52x42);
-      // labels kept as aria-label/title only.
-      html += '<div class="vbatch"><div class="vhead"><span>NO ' + b.no + '</span><span class="vbtns vbtns-top"><button class="vbtn vcopy" data-no="' + b.no + '" aria-label="Copy" title="Copy">📋</button><button class="vbtn vshare" data-no="' + b.no + '" aria-label="မျှဝေမည်" title="မျှဝေမည်">📤</button><button class="vbtn vprint" data-no="' + b.no + '" aria-label="ပုံနှိပ်မည်" title="ပုံနှိပ်မည်">🖨️</button></span></div>' +
+      // v2.16: buttons sit INSIDE each voucher batch's Total row (Pho Dec 9
+      // 13:33: icons in the amount cell, left of the amount — Total |
+      // [copy share print icons] | amount. The below-table row and the
+      // header placement were both wrong.) Small icons, no text.
+      // Labels kept as aria-label/title only.
+      html += '<div class="vbatch"><div class="vhead"><span>NO ' + b.no + '</span></div>' +
         '<table class="vt">' + body + '</table></div>';
     });
     box.innerHTML = html;
