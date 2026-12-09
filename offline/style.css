@@ -181,13 +181,16 @@ table.vt tr.vtote td.frm { color: #ffd94a; }
 .gate-id { background: #1d1e23; border: 1px dashed #57492a; border-radius: 10px; padding: 11px 8px; font-family: monospace; font-size: 15px; color: #ffd94a; word-break: break-all; }
 .gate-err { color: #e08a8a; font-size: 13.5px; min-height: 18px; }
 
-/* v2.16 — voucher Copy/Share/Print buttons sit INSIDE each voucher batch's
-   Total row (Pho Dec 9 13:33: icons in the amount cell, left of the amount
-   — Total | [icons] | amount. The below-table row and the header placement
-   were both wrong.) Small icons ~22px, compact tap targets, no text. */
+/* v2.18 — Pho Dec 9 13:57, from his 3D screenshot (FINAL model): each
+   voucher header has "NO n" + a "Copy" TEXT button (gold pill, top right;
+   Copy lives ONLY here). Each Total row has Share + Print icons ONLY in the
+   LEFT cell (no text, NO Copy icon) and "Total {amount}" in the RIGHT cell.
+   Total-row icons are small (~22px), compact tap targets, icon-only. */
 .vhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-table.vt tr.vtot td:first-child { text-align: left; }
-.vbtns-total { display: inline-flex; gap: 6px; margin-right: 8px; vertical-align: middle; }
+.vhead .vcopy-head { background: linear-gradient(150deg, #ecc95a, #c39b27); color: #17181c; border: none; border-radius: 20px; padding: 5px 14px; font-size: 13px; font-weight: 800; cursor: pointer; flex: none; }
+.vhead .vcopy-head:active { background: #c9a227; }
+table.vt tr.vtot td:first-child { text-align: left; white-space: nowrap; }
+.vbtns-total { display: inline-flex; gap: 6px; vertical-align: middle; }
 .vbtns-total .vbtn { width: 34px; height: 30px; flex: none; background: #3a3b41; color: #ffd970; border: 1px solid #55565e; border-radius: 6px; padding: 0; font-size: 22px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .vbtns-total .vbtn:active { background: #c9a227; color: #17181c; }
 
