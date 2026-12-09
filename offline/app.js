@@ -1,4 +1,4 @@
-/* 3D Master Offline v2.14 - phone-local only, no network (localStorage, PIN/license gate via gate.js). Ported from web Master v58 + parser v27. Network/sync code stripped; Master's own people, ledger, vouchers and limits kept. */
+/* 3D Master Offline v2.15 - phone-local only, no network (localStorage, PIN/license gate via gate.js). Ported from web Master v58 + parser v27. Network/sync code stripped; Master's own people, ledger, vouchers and limits kept. */
 (function () {
   'use strict';
   var LS_KEY = '3dMasterV1';
@@ -989,7 +989,11 @@
           return { label: lb, rows: lineRecs.map(function (r) { return { num: r.number, amt: fmt(r.amount) }; }) };
         })
       };
-      html += '<div class="vbatch"><div class="vhead">NO ' + b.no + '<span class="vbtns"><button class="vbtn vcopy" data-no="' + b.no + '">Copy</button><button class="vbtn vshare" data-no="' + b.no + '">မျှဝေမည်</button><button class="vbtn vprint" data-no="' + b.no + '">ပုံနှိပ်မည်</button></span></div>' +
+      // v2.15 rev: buttons stay at the TOP as SMALL icons (Pho Dec 9 13:08:
+      // "အပေါ်မှာပဲ ပုံသေးသေးလေး" — top, small icons; the under-voucher
+      // big-icon placement is rejected). Icon-only, FL v2.65 size (52x42);
+      // labels kept as aria-label/title only.
+      html += '<div class="vbatch"><div class="vhead"><span>NO ' + b.no + '</span><span class="vbtns vbtns-top"><button class="vbtn vcopy" data-no="' + b.no + '" aria-label="Copy" title="Copy">📋</button><button class="vbtn vshare" data-no="' + b.no + '" aria-label="မျှဝေမည်" title="မျှဝေမည်">📤</button><button class="vbtn vprint" data-no="' + b.no + '" aria-label="ပုံနှိပ်မည်" title="ပုံနှိပ်မည်">🖨️</button></span></div>' +
         '<table class="vt">' + body + '</table></div>';
     });
     box.innerHTML = html;
