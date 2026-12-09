@@ -1,4 +1,4 @@
-/* 3D Master Offline v2.18 - phone-local only, no network (localStorage, PIN/license gate via gate.js). Ported from web Master v58 + parser v27. Network/sync code stripped; Master's own people, ledger, vouchers and limits kept. */
+/* 3D Master Offline v2.19 - phone-local only, no network (localStorage, PIN/license gate via gate.js). Ported from web Master v58 + parser v27. Network/sync code stripped; Master's own people, ledger, vouchers and limits kept. */
 (function () {
   'use strict';
   var LS_KEY = '3dMasterV1';
@@ -863,25 +863,22 @@
   // Share would only ever copy in the APK; (b) Web Share (Chrome/https);
   // (c) copy fallback. A cancelled Web Share sheet returns 'cancelled'
   // without falling through to copy — the user chose not to share.
+  // v2.19 (Pho Dec 9): NO text feedback on the Share button — it keeps its
+  // icon always; the share sheet opening is the feedback. The old
+  // textContent swap stranded mystery text on the icon button.
   function shareTextBest(text, title, btn) {
-    function done(ok) {
-      if (!btn) return;
-      var old = btn.textContent;
-      btn.textContent = ok ? 'ပို့ပြီး' : 'မရပါ';
-      setTimeout(function () { btn.textContent = old; }, 1500);
-    }
     if (typeof window !== 'undefined' && window.DeviceBridge && typeof window.DeviceBridge.shareText === 'function') {
-      try { window.DeviceBridge.shareText(text); done(true); return Promise.resolve('bridge'); } catch (e) { /* fall through */ }
+      try { window.DeviceBridge.shareText(text); return Promise.resolve('bridge'); } catch (e) { /* fall through */ }
     }
     if (typeof navigator !== 'undefined' && navigator.share) {
-      return navigator.share({ title: title, text: text }).then(function () { done(true); return 'web'; }, function () { return 'cancelled'; });
+      return navigator.share({ title: title, text: text }).then(function () { return 'web'; }, function () { return 'cancelled'; });
     }
     copyVoucherText(text, btn);
     return Promise.resolve('copy');
   }
   function shareImageBest(dataUrl, fileName, text, title, btn) {
     if (typeof window !== 'undefined' && window.DeviceBridge && typeof window.DeviceBridge.shareImage === 'function') {
-      try { if (window.DeviceBridge.shareImage(dataUrl, fileName)) { if (btn) { var old = btn.textContent; btn.textContent = 'ပို့ပြီး'; setTimeout(function () { btn.textContent = old; }, 1500); } return Promise.resolve('bridge-image'); } } catch (e) { /* fall through */ }
+      try { if (window.DeviceBridge.shareImage(dataUrl, fileName)) { return Promise.resolve('bridge-image'); } } catch (e) { /* fall through */ }
     }
     try {
       if (typeof navigator !== 'undefined' && navigator.share && navigator.canShare) {
