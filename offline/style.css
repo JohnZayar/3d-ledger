@@ -181,14 +181,15 @@ table.vt tr.vtote td.frm { color: #ffd94a; }
 .gate-id { background: #1d1e23; border: 1px dashed #57492a; border-radius: 10px; padding: 11px 8px; font-family: monospace; font-size: 15px; color: #ffd94a; word-break: break-all; }
 .gate-err { color: #e08a8a; font-size: 13.5px; min-height: 18px; }
 
-/* v2.15 rev — voucher Copy/Share/Print buttons stay at the TOP as SMALL
-   icons (Pho Dec 9 13:08: "အပေါ်မှာပဲ ပုံသေးသေးလေး" — top, small icons;
-   the under-voucher big-icon placement is rejected). FL v2.65 size: 52x42px
-   each, one line, header stays a single line. */
+/* v2.16 — voucher Copy/Share/Print buttons sit INSIDE each voucher batch's
+   Total row (Pho Dec 9 13:33: icons in the amount cell, left of the amount
+   — Total | [icons] | amount. The below-table row and the header placement
+   were both wrong.) Small icons ~22px, compact tap targets, no text. */
 .vhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.vbtns-top { display: flex; gap: 6px; margin-left: auto; flex: none; }
-.vbtns-top .vbtn { width: 52px; height: 42px; flex: none; background: #3a3b41; color: #ffd970; border: 1px solid #55565e; border-radius: 8px; padding: 0; font-size: 22px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
-.vbtns-top .vbtn:active { background: #c9a227; color: #17181c; }
+table.vt tr.vtot td:first-child { text-align: left; }
+.vbtns-total { display: inline-flex; gap: 6px; margin-right: 8px; vertical-align: middle; }
+.vbtns-total .vbtn { width: 34px; height: 30px; flex: none; background: #3a3b41; color: #ffd970; border: 1px solid #55565e; border-radius: 6px; padding: 0; font-size: 22px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.vbtns-total .vbtn:active { background: #c9a227; color: #17181c; }
 
 /* v2.14 — print-only receipt (Pho Dec 9: Print must REALLY print to the
    actual printer, no shell — window.print() opens the system dialog). */
