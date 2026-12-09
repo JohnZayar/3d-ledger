@@ -1,4 +1,4 @@
-/* 3D Master Offline v2.16 - phone-local only, no network (localStorage, PIN/license gate via gate.js). Ported from web Master v58 + parser v27. Network/sync code stripped; Master's own people, ledger, vouchers and limits kept. */
+/* 3D Master Offline v2.18 - phone-local only, no network (localStorage, PIN/license gate via gate.js). Ported from web Master v58 + parser v27. Network/sync code stripped; Master's own people, ledger, vouchers and limits kept. */
 (function () {
   'use strict';
   var LS_KEY = '3dMasterV1';
@@ -976,7 +976,7 @@
         }).join('');
         body += '<tr id="' + xid + '" style="display:none"><td class="xpand" colspan="2"><div class="xgrid">' + chips + '</div></td></tr>';
       });
-      body += '<tr class="vtot"><td>Total</td><td class="amt"><span class="vbtns vbtns-total"><button class="vbtn vcopy" data-no="' + b.no + '" aria-label="Copy" title="Copy">📋</button><button class="vbtn vshare" data-no="' + b.no + '" aria-label="မျှဝေမည်" title="မျှဝေမည်">📤</button><button class="vbtn vprint" data-no="' + b.no + '" aria-label="ပုံနှိပ်မည်" title="ပုံနှိပ်မည်">🖨️</button></span> ' + fmt(total) + '</td></tr>';
+      body += '<tr class="vtot"><td><span class="vbtns vbtns-total"><button class="vbtn vshare" data-no="' + b.no + '" aria-label="မျှဝေမည်" title="မျှဝေမည်">📤</button><button class="vbtn vprint" data-no="' + b.no + '" aria-label="ပုံနှိပ်မည်" title="ပုံနှိပ်မည်">🖨️</button></span></td><td class="amt">Total ' + fmt(total) + '</td></tr>';
       vcopyTexts[b.no] = ($('voucherPerson').selectedOptions[0] ? $('voucherPerson').selectedOptions[0].textContent : '') + '\n' + (s.date || '') + '\nNO ' + b.no + '\n' + tlines.join('\n') + '\nTotal ' + fmt(total);
       // v2.14 share/print model: one group per typed line, expanded to
       // per-number rows in stored (pair) order, group by group.
@@ -989,12 +989,16 @@
           return { label: lb, rows: lineRecs.map(function (r) { return { num: r.number, amt: fmt(r.amount) }; }) };
         })
       };
-      // v2.16: buttons sit INSIDE each voucher batch's Total row (Pho Dec 9
-      // 13:33: icons in the amount cell, left of the amount — Total |
-      // [copy share print icons] | amount. The below-table row and the
-      // header placement were both wrong.) Small icons, no text.
-      // Labels kept as aria-label/title only.
-      html += '<div class="vbatch"><div class="vhead"><span>NO ' + b.no + '</span></div>' +
+      // v2.18 (Pho Dec 9 13:57, from his 3D screenshot — FINAL model, do it
+      // all like this): EACH voucher has (1) a HEADER: "NO n" + a "Copy"
+      // TEXT button (gold pill, top right; Copy lives ONLY here, "မပြင်ဘူး"
+      // — don't change it); (2) a TOTAL row: LEFT cell = Share + Print
+      // icons ONLY (no text, NO Copy icon), RIGHT cell = "Total {amount}".
+      // Supersedes v2.17 (3 icons in the Total row's left cell — built,
+      // NEVER deployed) and v2.16 (icons in the amount cell, wrapped below
+      // the amount on his phone). Total-row icons are icon-only, no text;
+      // labels kept as aria-label/title only.
+      html += '<div class="vbatch"><div class="vhead"><span>NO ' + b.no + '</span><button class="vbtn vcopy vcopy-head" data-no="' + b.no + '" aria-label="Copy" title="Copy">Copy</button></div>' +
         '<table class="vt">' + body + '</table></div>';
     });
     box.innerHTML = html;
