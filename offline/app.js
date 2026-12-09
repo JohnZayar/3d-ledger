@@ -1,4 +1,4 @@
-/* 3D Master Offline v2.21 - phone-local only, no network (localStorage, PIN/license gate via gate.js). Ported from web Master v58 + parser v27. Network/sync code stripped; Master's own people, ledger, vouchers and limits kept. */
+/* 3D Master Offline v2.24 - phone-local only, no network (localStorage, PIN/license gate via gate.js). Ported from web Master v58 + parser v27. Network/sync code stripped; Master's own people, ledger, vouchers and limits kept. */
 (function () {
   'use strict';
   var LS_KEY = '3dMasterV1';
@@ -36,6 +36,20 @@
     } catch (e) { return null; }
   }
   var state = load() || seed();
+  // v2.24 (Pho Dec 9 22:02: "ဂဏန်းပြုတ်ကျန်ခဲ့ပြီ"): ✅-deduct records were
+  // saved with formula '' so the voucher line label (lineRecs[0].formula)
+  // rendered blank — the numbers were saved but never displayed. New ✅
+  // records now carry formula = the number itself (see confirmOverDeduct).
+  // Repair the already-saved ones on boot, once, idempotently: ONLY records
+  // with formula '' && !isFormula && a non-empty number can be ✅ records
+  // (normal entry always sets formula from the parser), so nothing else is
+  // touched. save() below persists the repair.
+  (function repairBlankFormula() {
+    if (!state.records) return;
+    state.records.forEach(function (r) {
+      if (r.formula === '' && !r.isFormula && r.number) r.formula = String(r.number);
+    });
+  })();
   var memFallback = null;
   function save() {
     try { localStorage.setItem(LS_KEY, JSON.stringify(state)); }
@@ -1263,15 +1277,16 @@
   }
   function renderOver() {
     var rows = overRows();
-    var totals = totalsByNumber();
     var s = sess();
     overLines = rows.map(function (r) { return r.n + '=' + r.excess; }).join('\n');
     $('overBtnRow').style.display = rows.length ? 'flex' : 'none';
     if (!rows.length) { $('overBox').innerHTML = '<div class="empty">မရှိသေး</div>'; hideOverConfirm(); return; }
-    var html = '<table class="grid"><tr><th>ဂဏန်း</th><th>စုစုပေါင်း</th><th>အကျွံ</th></tr>';
+    // v2.23 (Pho Dec 9 21:59: "စုစုပေါင်းမဖြုတ်လိုက်ဘူးတယ်မေ့တာကို") — the
+    // စုစုပေါင်း column is GONE from the over table: number + excess only
+    // ("စုစုပေါင်းမပြဘူးဖြုတ်မယ် ဂဏန်းငွေပဲပြမယ်", Pho Dec 9 21:27).
+    var html = '<table class="grid"><tr><th>ဂဏန်း</th><th>အကျွံ</th></tr>';
     rows.forEach(function (r) {
-      html += '<tr><td>' + r.n + '</td><td>' + fmt(totals[r.n]) + '</td><td class="neg">' +
-        fmt(r.excess) + '</td></tr>';
+      html += '<tr><td>' + r.n + '</td><td class="neg">' + fmt(r.excess) + '</td></tr>';
     });
     $('overBox').innerHTML = html + '</table>';
   }
@@ -1302,7 +1317,9 @@
   function overShareText(bookieName, rows) {
     // v2.20 (Pho Dec 9 21:27): NO Total line — only number+money lines.
     // "စုစုပေါင်းမပြဘူး ဖြုတ်မယ် ဂဏန်းငွေပဲပြမယ်".
-    return bookieName + '\nဒိုင်ကန်ရန် · ' + fmtDate(sess().date) + '\n' +
+    // v2.24 (Pho Dec 9 22:03): NO bookie line either - it goes directly
+    // to the bookie, don't add unnecessary things. Name + date + rows only.
+    return bookieName + '\n' + fmtDate(sess().date) + '\n' +
       rows.map(function (r) { return r.n + '=' + r.excess; }).join('\n');
   }
   function overBookie() {
@@ -1341,7 +1358,11 @@
         state.records.push({
           id: uid(), sessionId: s.id, personId: p.id, batchNo: batchNo,
           lineId: uid(), number: r.n, amount: r.excess,
-          formula: '', isFormula: false
+          // v2.24 (Pho Dec 9 22:02: "ဂဏန်းပြုတ်ကျန်ခဲ့ပြီ"): formula is the
+          // number itself, mirroring a typed direct line — the voucher
+          // line label is lineRecs[0].formula, so formula '' rendered
+          // blank rows (amounts only). isFormula stays false.
+          formula: r.n, isFormula: false
         });
       });
       save(); render();
