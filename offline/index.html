@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>3D Master</title>
-<link rel="stylesheet" href="style.css?v=31">
+<link rel="stylesheet" href="style.css?v=32">
 </head>
 <body>
 <div class="app">
@@ -42,7 +42,7 @@
     <div class="boardbar"><span>Last: <b id="lastTotal">0</b></span><span><b id="boardCount">0</b> ကွက် · Total <b id="boardTotal">0</b></span></div>
     <div class="prev" id="preview" style="display:none"></div>
     <div class="bad" id="badbox" style="display:none"></div>
-    <div class="btnrow"><button class="btn gray" id="scanBtn">စကန်</button><button class="btn gray" id="overBtn">အကျွံ</button><input type="file" id="scanFile" accept="image/*" style="display:none"><input type="file" id="scanCam" accept="image/*" capture="environment" style="display:none"><button class="btn" id="saveBtn" disabled>သိမ်းမည်</button></div>
+    <div class="btnrow"><button class="btn gray" id="scanBtn">စကန်</button><button class="btn gray" id="overBtn">အကျွံ</button><button class="btn gray" id="pasteBtn">Paste</button><input type="file" id="scanFile" accept="image/*" style="display:none"><input type="file" id="scanCam" accept="image/*" capture="environment" style="display:none"><button class="btn" id="saveBtn" disabled>သိမ်းမည်</button></div>
     <div id="scanChoice" style="display:none" class="btnrow"><button class="btn gray" id="scanCamBtn">ကင်မရာ</button><button class="btn gray" id="scanPhotoBtn">Photo</button></div>
     <button class="btn" id="exclSaveBtn" style="display:none">ဖယ်ထုတ်ပြီး သိမ်း</button>
     <div class="status" id="entryStatus"></div>
@@ -139,7 +139,7 @@
   <!-- ဆက်တင် -->
   <section class="sec" id="sec-settings">
     <div class="backrow"><span class="back" data-go="home">&larr;</span><h2>ဆက်တင်</h2></div>
-    <div class="setrow"><span>App Version</span><b>Offline v2.13</b></div>
+    <div class="setrow"><span>App Version</span><b>Offline v2.14</b></div>
     <div class="setrow"><span>ပွဲစဉ်</span><button class="danger" id="closeToggle">ပွဲစဉ် ပိတ်မည်</button></div>
     <div class="setrow"><span>App Reset</span><button class="danger" id="resetBtn">အကုန် ရှင်း</button></div>
   </section>
@@ -263,9 +263,11 @@
   </div>
 </div>
 
+<!-- v2.14 print-only receipt area (Pho Dec 9: Print must REALLY print). Direct child of body so @media print can hide everything else. -->
+<div id="printArea" aria-hidden="true"></div>
 <!-- All static elements must stay ABOVE these scripts: app.js wires buttons at load time, so anything below never gets listeners (lineMenu buttons were dead, Oct 25). -->
 <script src="parser3d.js?v=32"></script>
-<script src="app.js?v=33"></script>
+<script src="app.js?v=34"></script>
 <div id="gate" class="gate" style="display:none"></div>
 <script src="gate.js"></script>
 
