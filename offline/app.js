@@ -1,4 +1,4 @@
-/* 3D Master Offline v2.19 - phone-local only, no network (localStorage, PIN/license gate via gate.js). Ported from web Master v58 + parser v27. Network/sync code stripped; Master's own people, ledger, vouchers and limits kept. */
+/* 3D Master Offline v2.21 - phone-local only, no network (localStorage, PIN/license gate via gate.js). Ported from web Master v58 + parser v27. Network/sync code stripped; Master's own people, ledger, vouchers and limits kept. */
 (function () {
   'use strict';
   var LS_KEY = '3dMasterV1';
@@ -142,9 +142,18 @@
   }
 
   /* ---------- people ---------- */
+  // v2.21 (Pho Dec 9 21:38: "ဒိုင်အောက်ဆုံးပို့ အမြဲတမ်း"): hedge bookies
+  // (အကန်) ALWAYS go to the very bottom of every people list — bettors
+  // first in their existing order, then akan in their existing order.
+  // Stable partition: no bettor-vs-bettor or akan-vs-akan order change.
+  function sortedPeople() {
+    var bet = [], ak = [];
+    state.people.forEach(function (p) { (p.role === 'akan' ? ak : bet).push(p); });
+    return bet.concat(ak);
+  }
   function renderPeople() {
     // entry + voucher dropdowns - Master's own people.
-    var vis = state.people;
+    var vis = sortedPeople();
     var opts = vis.map(function (p) {
       return '<option value="' + p.id + '">' + esc(p.name) + (p.role === 'akan' ? ' (အကန်)' : '') + '</option>';
     }).join('');
@@ -155,8 +164,20 @@
     if (ep.value === '__new__') entryNewPersonShow(true); else entryNewPersonShow(false);
     vp.innerHTML = vis.length ? opts : '<option value="">—</option>';
     if (keepV && person(keepV)) vp.value = keepV;
+    // v2.20 (Pho Dec 9 21:15–21:23): over-limit hedge — the bookie is picked
+    // from the app's own akan names only, never typed free. Rebuilt on
+    // every render so a newly added akan person appears at once; the
+    // picked name is kept while the person is still an akan.
+    var ob = $('overBookie');
+    if (ob) {
+      var keepOb = ob.value;
+      ob.innerHTML = '<option value="">-- အကန်ဒိုင်ရွေးရန် --</option>' +
+        sortedPeople().filter(function (p) { return p.role === 'akan'; })
+          .map(function (p) { return '<option value="' + p.id + '">' + esc(p.name) + '</option>'; }).join('');
+      if (keepOb && state.people.some(function (p) { return p.id === keepOb && p.role === 'akan'; })) ob.value = keepOb;
+    }
     // list
-    var listVis = state.people;
+    var listVis = sortedPeople();
     $('peopleList').innerHTML = listVis.map(function (p) {
       return '<div class="prow" data-pid="' + p.id + '">' + (p.role === 'akan' ? '<span class="tag">အကန်</span>' : '') + '<span class="nm">' + esc(p.name) + '</span>' +
         '<span>အဆ ' + esc(fmt(p.payout)) + (p.tote ? '-' + esc(fmt(p.tote)) : '') + '</span><span>ကော် ' + esc(fmt(p.commission)) + '%</span>' + (p.closedLimit != null ? '<span>ပိတ် ' + esc(fmt(p.closedLimit)) + '</span>' : '') + '</div>';
@@ -578,6 +599,9 @@
     $('saveBtn').click();
   });
 
+  // v2.22 (Pho Dec 9 21:48): #saveBtn IS the top header button now (right of
+  // the keyboard toggle) — the bottom button was deleted; the id was kept so
+  // every reference below still works unchanged.
   $('saveBtn').addEventListener('click', function () {
     hideExcl();
     if (winLocked()) { $('entryStatus').textContent = lockPrefix() + ' — ထိုး မရတော့ပါ'; return; }
@@ -1226,19 +1250,28 @@
   }
   /* ---------- over-limit ---------- */
   var overLines = '';
-  function renderOver() {
+  function overRows() {
+    // v2.20: fresh recompute every time — the deduct step must see the
+    // CURRENT totals, never a stale list. After a deduct the rows are
+    // gone, so a second send finds nothing (double-send guard).
     var s = sess();
     var totals = totalsByNumber();
-    var rows = Object.keys(totals)
+    return Object.keys(totals)
       .filter(function (n) { return totals[n] > s.limit; })
-      .sort(function (a, b) { return totals[b] - totals[a]; });
-    overLines = rows.map(function (n) { return n + '=' + (totals[n] - s.limit); }).join('\n');
-    $('overCopyBtn').style.display = rows.length ? 'block' : 'none';
-    if (!rows.length) { $('overBox').innerHTML = '<div class="empty">မရှိသေး</div>'; return; }
+      .sort(function (a, b) { return totals[b] - totals[a]; })
+      .map(function (n) { return { n: n, excess: totals[n] - s.limit }; });
+  }
+  function renderOver() {
+    var rows = overRows();
+    var totals = totalsByNumber();
+    var s = sess();
+    overLines = rows.map(function (r) { return r.n + '=' + r.excess; }).join('\n');
+    $('overBtnRow').style.display = rows.length ? 'flex' : 'none';
+    if (!rows.length) { $('overBox').innerHTML = '<div class="empty">မရှိသေး</div>'; hideOverConfirm(); return; }
     var html = '<table class="grid"><tr><th>ဂဏန်း</th><th>စုစုပေါင်း</th><th>အကျွံ</th></tr>';
-    rows.forEach(function (n) {
-      html += '<tr><td>' + n + '</td><td>' + fmt(totals[n]) + '</td><td class="neg">' +
-        fmt(totals[n] - s.limit) + '</td></tr>';
+    rows.forEach(function (r) {
+      html += '<tr><td>' + r.n + '</td><td>' + fmt(totals[r.n]) + '</td><td class="neg">' +
+        fmt(r.excess) + '</td></tr>';
     });
     $('overBox').innerHTML = html + '</table>';
   }
@@ -1259,6 +1292,76 @@
       try { done(document.execCommand('copy')); } catch (e) { done(false); }
     }
   });
+  // v2.20 (Pho Dec 9 21:15–21:23): send the over-limit list to the hedge
+  // bookie, then confirm on THIS same over screen before the ledger
+  // deducts (option B). Nothing is created until ✅ နှုတ်မယ် is tapped,
+  // so a cancelled share can never leave a phantom hedge behind — and a
+  // sent list can never be forgotten, because the bar stays until it is
+  // answered. The shared text keeps the 3D `n=excess` lines the bookie
+  // pastes back, with the bookie's name on top.
+  function overShareText(bookieName, rows) {
+    // v2.20 (Pho Dec 9 21:27): NO Total line — only number+money lines.
+    // "စုစုပေါင်းမပြဘူး ဖြုတ်မယ် ဂဏန်းငွေပဲပြမယ်".
+    return bookieName + '\nဒိုင်ကန်ရန် · ' + fmtDate(sess().date) + '\n' +
+      rows.map(function (r) { return r.n + '=' + r.excess; }).join('\n');
+  }
+  function overBookie() {
+    var p = $('overBookie').value && person($('overBookie').value);
+    return (p && p.role === 'akan') ? p : null;
+  }
+  function showOverConfirm() { $('overConfirmBar').style.display = 'block'; }
+  function hideOverConfirm() { $('overConfirmBar').style.display = 'none'; }
+  function shareOver(btn) {
+    var rows = overRows();
+    if (!rows.length) { $('overStatus').textContent = 'အကျွံ မရှိပါ'; return Promise.resolve('no-over'); }
+    var p = overBookie();
+    if (!p) { $('overStatus').textContent = '❌ ဒိုင် နာမည် ရွေးပါ'; return Promise.resolve('no-bookie'); }
+    var res = shareTextBest(overShareText(p.name, rows), 'အကျွံ', btn);
+    showOverConfirm();
+    return res;
+  }
+  var overConfirmBusy = false;
+  function confirmOverDeduct(btn) {
+    if (overConfirmBusy) return Promise.resolve('busy');
+    overConfirmBusy = true;
+    if (btn) btn.disabled = true;
+    try {
+      var rows = overRows(); // fresh recompute — double-send guard
+      if (!rows.length) { hideOverConfirm(); $('overStatus').textContent = 'အကျွံ မရှိပါ'; return Promise.resolve('no-over'); }
+      var p = overBookie();
+      if (!p) { $('overStatus').textContent = '❌ ဒိုင် နာမည် ရွေးပါ'; return Promise.resolve('no-bookie'); }
+      var s = sess();
+      var batchNo = 1;
+      sessRecords().forEach(function (r) {
+        if (r.personId === p.id && r.batchNo >= batchNo) batchNo = r.batchNo + 1;
+      });
+      var total = 0;
+      rows.forEach(function (r) {
+        total += r.excess;
+        state.records.push({
+          id: uid(), sessionId: s.id, personId: p.id, batchNo: batchNo,
+          lineId: uid(), number: r.n, amount: r.excess,
+          formula: '', isFormula: false
+        });
+      });
+      save(); render();
+      hideOverConfirm();
+      $('overStatus').textContent = '✅ အထွက် သိမ်းပြီးပြီ — ' + p.name + ' ' + fmt(total);
+      return Promise.resolve('saved');
+    } finally {
+      overConfirmBusy = false;
+      if (btn) btn.disabled = false;
+    }
+  }
+  function dismissOverConfirm() { hideOverConfirm(); }
+  $('overShareBtn').addEventListener('click', function () { shareOver(this); });
+  $('overConfirmYes').addEventListener('click', function () { confirmOverDeduct(this); });
+  $('overConfirmNo').addEventListener('click', function () { dismissOverConfirm(); });
+  window.overRows = overRows; // harness + console
+  window.overShareText = overShareText; // harness + console
+  window.shareOver = shareOver; // harness + console
+  window.confirmOverDeduct = confirmOverDeduct; // harness + console
+  window.dismissOverConfirm = dismissOverConfirm; // harness + console
 
   /* ---------- settings ---------- */
   $('resetBtn').addEventListener('click', function () {

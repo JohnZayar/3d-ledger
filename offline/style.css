@@ -103,6 +103,10 @@ textarea.ta.board { min-height: 44vh; font-size: 16.5px; line-height: 1.9; }
 .prow2 select { flex: 1; min-width: 0; }
 .kbt { border: 1px solid #57492a; background: #232429; color: #e8c84a; border-radius: 10px; padding: 0 15px; font-size: 17px; font-weight: 700; cursor: pointer; }
 .kbt.on { background: linear-gradient(150deg, #ecc95a, #c39b27); color: #17181c; }
+/* v2.22 (Pho Dec 9): top Save — same gold as the keyboard toggle's open
+   state, same size; always gold (not a toggle state). */
+.kbt.gold { background: linear-gradient(150deg, #ecc95a, #c39b27); color: #17181c; }
+.kbt:disabled { opacity: .45; cursor: default; }
 textarea.ta.board { caret-color: #ffd94a; }
 .kb { position: fixed; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 560px; background: #101013; border-top: 1px solid #3a3325; padding: 8px 7px 12px; z-index: 15; box-shadow: 0 -8px 24px rgba(0,0,0,.5); }
 .krow { display: flex; gap: 6px; margin-bottom: 6px; }
@@ -117,6 +121,11 @@ textarea.ta.board { caret-color: #ffd94a; }
 .btnrow { display: flex; gap: 8px; margin-top: 10px; }
 .btnrow .btn { margin-top: 0; flex: 1 1 0; width: auto; padding: 11px 4px; font-size: 15px; white-space: nowrap; }
 .btnrow .btn.gray { flex: 1 1 0; }
+/* v2.20 (Pho Dec 9): over-limit hedge confirm bar — gold-bordered dark card
+   on the over screen; the question is gold, the buttons are the normal row. */
+#overConfirmBar { margin-top: 10px; padding: 12px; border: 2px solid #c9a227; border-radius: 11px; background: #1c1e24; }
+#overConfirmBar .ocq { font-weight: 800; font-size: 16px; color: #f5d76e; text-align: center; }
+#overConfirmBar .btnrow { margin-top: 8px; }
 .btn.gray { background: #232429; color: #ececec; border: 1px solid #3a3b41; flex: 0 0 110px; }
 /* voucher line table */
 table.vt td.amt { text-align: right; font-weight: 700; width: 34%; }
@@ -153,7 +162,9 @@ table.grid.akan th { background: #3a2323; }
 /* Entry head: title + person select + keyboard toggle in ONE row (Pho Oct 24) */
 .backrow.ehead select { flex: 1; min-width: 0; }
 .backrow.ehead h2 { white-space: nowrap; }
-.backrow.ehead .kbt { align-self: stretch; }
+/* v2.22: both header buttons never shrink or wrap — the select absorbs all
+   squeeze (min-width: 0), so the row stays one line at 360px. */
+.backrow.ehead .kbt { align-self: stretch; flex: none; white-space: nowrap; }
 
 /* Win/tote ledger highlights (Pho Oct 24): winner RED, tote set YELLOW */
 .cell.tote { border-color: #c9a227; background: #33300f; }
