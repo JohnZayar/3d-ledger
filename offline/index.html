@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>3D Master</title>
-<link rel="stylesheet" href="style.css?v=37">
+<link rel="stylesheet" href="style.css?v=40">
 </head>
 <body>
 <div class="app">
@@ -36,13 +36,13 @@
 
   <!-- ထိုးကွက် တင် -->
   <section class="sec" id="sec-entry">
-    <div class="backrow ehead"><span class="back" data-go="home">&larr;</span><select class="inp" id="entryPerson"></select><button class="kbt" id="kbToggle" type="button">⌨</button></div>
+    <div class="backrow ehead"><span class="back" data-go="home">&larr;</span><select class="inp" id="entryPerson"></select><button class="kbt" id="kbToggle" type="button">⌨</button><button class="kbt gold" id="saveBtn" type="button" disabled>သိမ်းမည်</button></div>
     <div id="entryNewPersonInline" style="display:none;gap:6px;margin:6px 0"><input class="inp" id="entryNewPersonName" placeholder="လူသစ် နာမည်"><button class="btn" id="entryNewPersonOk" type="button">အတည်</button><button class="btn" id="entryNewPersonCancel" type="button">မလုပ်တော့</button></div>
     <textarea class="ta board" id="board" inputmode="none" placeholder="123@500"></textarea>
     <div class="boardbar"><span>Last: <b id="lastTotal">0</b></span><span><b id="boardCount">0</b> ကွက် · Total <b id="boardTotal">0</b></span></div>
     <div class="prev" id="preview" style="display:none"></div>
     <div class="bad" id="badbox" style="display:none"></div>
-    <div class="btnrow"><button class="btn gray" id="scanBtn">စကန်</button><button class="btn gray" id="overBtn">အကျွံ</button><button class="btn gray" id="pasteBtn">Paste</button><input type="file" id="scanFile" accept="image/*" style="display:none"><input type="file" id="scanCam" accept="image/*" capture="environment" style="display:none"><button class="btn" id="saveBtn" disabled>သိမ်းမည်</button></div>
+    <div class="btnrow"><button class="btn gray" id="scanBtn">စကန်</button><button class="btn gray" id="overBtn">အကျွံ</button><button class="btn gray" id="pasteBtn">Paste</button><input type="file" id="scanFile" accept="image/*" style="display:none"><input type="file" id="scanCam" accept="image/*" capture="environment" style="display:none"></div>
     <div id="scanChoice" style="display:none" class="btnrow"><button class="btn gray" id="scanCamBtn">ကင်မရာ</button><button class="btn gray" id="scanPhotoBtn">Photo</button></div>
     <button class="btn" id="exclSaveBtn" style="display:none">ဖယ်ထုတ်ပြီး သိမ်း</button>
     <div class="status" id="entryStatus"></div>
@@ -106,8 +106,24 @@
   <!-- အကျွံ -->
   <section class="sec" id="sec-over">
     <div class="backrow"><span class="back" data-go="home">&larr;</span><h2>အကျွံ</h2></div>
+    <!-- v2.20 (Pho Dec 9 21:15–21:23): hedge send — the bookie is picked from
+         the app's own akan names only, never typed free. -->
+    <select class="inp" id="overBookie" style="margin-bottom:9px"><option value="">-- အကန်ဒိုင်ရွေးရန် --</option></select>
     <div id="overBox"></div>
-    <button class="btn" id="overCopyBtn" style="display:none">Copy အကျွံ</button>
+    <div class="btnrow" id="overBtnRow" style="display:none">
+      <button class="btn" id="overCopyBtn">Copy အကျွံ</button>
+      <button class="btn" id="overShareBtn">Share အကျွံ</button>
+    </div>
+    <!-- v2.20: confirm bar — shown on THIS same over screen right after the
+         share is invoked (Pho Dec 9 21:23: "အတည်ပြုကဘယ်မှာပြန်လုပ်ရမှာလဲ").
+         Nothing is deducted until ✅ နှုတ်မယ် is tapped. -->
+    <div id="overConfirmBar" style="display:none">
+      <div class="ocq">ပို့ပြီးပြီလား — လည်ဂျာက နှုတ်မလား?</div>
+      <div class="btnrow">
+        <button class="btn" id="overConfirmYes">✅ နှုတ်မယ်</button>
+        <button class="btn gray" id="overConfirmNo">✕ မနှုတ်ဘူး</button>
+      </div>
+    </div>
     <textarea class="ta" id="overText" readonly style="display:none;margin-top:9px;min-height:80px"></textarea>
     <div class="status" id="overStatus"></div>
   </section>
@@ -139,7 +155,7 @@
   <!-- ဆက်တင် -->
   <section class="sec" id="sec-settings">
     <div class="backrow"><span class="back" data-go="home">&larr;</span><h2>ဆက်တင်</h2></div>
-    <div class="setrow"><span>App Version</span><b>Offline v2.19</b></div>
+    <div class="setrow"><span>App Version</span><b>Offline v2.22</b></div>
     <div class="setrow"><span>ပွဲစဉ်</span><button class="danger" id="closeToggle">ပွဲစဉ် ပိတ်မည်</button></div>
     <div class="setrow"><span>App Reset</span><button class="danger" id="resetBtn">အကုန် ရှင်း</button></div>
   </section>
@@ -266,8 +282,8 @@
 <!-- print-only receipt area (Pho Dec 9: Print must REALLY print). Direct child of body so @media print can hide everything else. -->
 <div id="printArea" aria-hidden="true"></div>
 <!-- All static elements must stay ABOVE these scripts: app.js wires buttons at load time, so anything below never gets listeners (lineMenu buttons were dead, Oct 25). -->
-<script src="parser3d.js?v=37"></script>
-<script src="app.js?v=39"></script>
+<script src="parser3d.js?v=39"></script>
+<script src="app.js?v=42"></script>
 <div id="gate" class="gate" style="display:none"></div>
 <script src="gate.js"></script>
 
