@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>3D Master</title>
-<link rel="stylesheet" href="style.css?v=42">
+<link rel="stylesheet" href="style.css?v=43">
 </head>
 <body>
 <div class="app">
@@ -36,7 +36,7 @@
 
   <!-- ထိုးကွက် တင် -->
   <section class="sec" id="sec-entry">
-    <div class="backrow ehead"><span class="back" data-go="home">&larr;</span><select class="inp" id="entryPerson"></select><button class="kbt" id="kbToggle" type="button">⌨</button><button class="kbt gold" id="saveBtn" type="button" disabled>သိမ်းမည်</button></div>
+    <div class="backrow ehead"><span class="back" data-go="home">&larr;</span><div class="pwrap" id="entryPersonWrap"><select class="inp" id="entryPerson" hidden></select><button type="button" class="pfield" id="entryPersonField">— ▾</button><div class="ppanel" id="entryPersonPanel" style="display:none"></div></div><button class="kbt" id="kbToggle" type="button">⌨</button><button class="kbt gold" id="saveBtn" type="button" disabled>သိမ်းမည်</button></div>
     <div id="entryNewPersonInline" style="display:none;gap:6px;margin:6px 0"><input class="inp" id="entryNewPersonName" placeholder="လူသစ် နာမည်"><button class="btn" id="entryNewPersonOk" type="button">အတည်</button><button class="btn" id="entryNewPersonCancel" type="button">မလုပ်တော့</button></div>
     <textarea class="ta board" id="board" inputmode="none" placeholder="123@500"></textarea>
     <div class="boardbar"><span>Last: <b id="lastTotal">0</b></span><span><b id="boardCount">0</b> ကွက် · Total <b id="boardTotal">0</b></span></div>
@@ -99,7 +99,7 @@
   <!-- ဘောက်ချာ -->
   <section class="sec" id="sec-voucher">
     <div class="backrow"><span class="back" data-go="home">&larr;</span><h2>ဘောက်ချာ</h2></div>
-    <select class="inp" id="voucherPerson"></select>
+    <div class="pwrap" id="voucherPersonWrap"><select class="inp" id="voucherPerson" hidden></select><button type="button" class="pfield" id="voucherPersonField">— ▾</button><div class="ppanel" id="voucherPersonPanel" style="display:none"></div></div>
     <div id="voucherBox"></div>
   </section>
 
@@ -108,7 +108,7 @@
     <div class="backrow"><span class="back" data-go="home">&larr;</span><h2>အကျွံ</h2></div>
     <!-- v2.20 (Pho Dec 9 21:15–21:23): hedge send — the bookie is picked from
          the app's own akan names only, never typed free. -->
-    <select class="inp" id="overBookie" style="margin-bottom:9px"><option value="">-- အကန်ဒိုင်ရွေးရန် --</option></select>
+    <div class="pwrap" id="overBookieWrap"><select class="inp" id="overBookie" hidden><option value="">-- အကန်ဒိုင်ရွေးရန် --</option></select><button type="button" class="pfield" id="overBookieField">-- အကန်ဒိုင်ရွေးရန် -- ▾</button><div class="ppanel" id="overBookiePanel" style="display:none"></div></div>
     <div id="overBox"></div>
     <div class="btnrow" id="overBtnRow" style="display:none">
       <button class="btn" id="overCopyBtn">Copy အကျွံ</button>
@@ -155,7 +155,7 @@
   <!-- ဆက်တင် -->
   <section class="sec" id="sec-settings">
     <div class="backrow"><span class="back" data-go="home">&larr;</span><h2>ဆက်တင်</h2></div>
-    <div class="setrow"><span>App Version</span><b>Offline v2.24</b></div>
+    <div class="setrow"><span>App Version</span><b>Offline v2.26</b></div>
     <div class="setrow"><span>ပွဲစဉ်</span><button class="danger" id="closeToggle">ပွဲစဉ် ပိတ်မည်</button></div>
     <div class="setrow"><span>App Reset</span><button class="danger" id="resetBtn">အကုန် ရှင်း</button></div>
   </section>
@@ -283,7 +283,7 @@
 <div id="printArea" aria-hidden="true"></div>
 <!-- All static elements must stay ABOVE these scripts: app.js wires buttons at load time, so anything below never gets listeners (lineMenu buttons were dead, Oct 25). -->
 <script src="parser3d.js?v=41"></script>
-<script src="app.js?v=44"></script>
+<script src="app.js?v=46"></script>
 <div id="gate" class="gate" style="display:none"></div>
 <script src="gate.js"></script>
 
