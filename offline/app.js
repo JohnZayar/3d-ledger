@@ -1,4 +1,4 @@
-/* 3D Master Offline v2.24 - phone-local only, no network (localStorage, PIN/license gate via gate.js). Ported from web Master v58 + parser v27. Network/sync code stripped; Master's own people, ledger, vouchers and limits kept. */
+/* 3D Master Offline v2.25 - phone-local only, no network (localStorage, PIN/license gate via gate.js). Ported from web Master v58 + parser v27. Network/sync code stripped; Master's own people, ledger, vouchers and limits kept. */
 (function () {
   'use strict';
   var LS_KEY = '3dMasterV1';
@@ -165,11 +165,78 @@
     state.people.forEach(function (p) { (p.role === 'akan' ? ak : bet).push(p); });
     return bet.concat(ak);
   }
+  // v2.26 (Pho Dec 10: native select popups ignore per-<option> colors —
+  // the live 2D screenshot showed "ချက်စု (အကန်)" BLACK in the native
+  // white radio-sheet popup). Person pickers are now a custom button +
+  // dropdown panel (2D Agent Offline pattern, Pho Oct 29 TEST8): the
+  // hidden native <select> stays the single source of truth; the button
+  // shows the pick; the panel rows are real HTML, so akan names render
+  // orange. Applies to entry, voucher and over pickers.
+  var AKAN_ORANGE = '#fb923c';
+  function _personPick(which) {
+    return {
+      sel: $(which === 'entry' ? 'entryPerson' : which === 'voucher' ? 'voucherPerson' : 'overBookie'),
+      field: $(which === 'entry' ? 'entryPersonField' : which === 'voucher' ? 'voucherPersonField' : 'overBookieField'),
+      panel: $(which === 'entry' ? 'entryPersonPanel' : which === 'voucher' ? 'voucherPersonPanel' : 'overBookiePanel')
+    };
+  }
+  function personFieldPlaceholder(which) {
+    return which === 'over' ? '-- အကန်ဒိုင်ရွေးရန် --' : '—';
+  }
+  // Sync the visible button from the hidden select: picked name + ▾, and
+  // orange text when the pick is an akan (adapted from v2.25's
+  // paintPersonSelect, which painted the now-hidden select itself).
+  function syncPersonField(which) {
+    var p = _personPick(which);
+    if (!p.sel || !p.field) return;
+    var opt = p.sel.options ? p.sel.options[p.sel.selectedIndex] : null;
+    p.field.textContent = ((opt && opt.value) ? opt.textContent : personFieldPlaceholder(which)) + ' ▾';
+    p.field.style.color = (opt && opt.dataset && opt.dataset.akan === '1') ? AKAN_ORANGE : '';
+  }
+  function renderPersonPanel(which) {
+    var p = _personPick(which);
+    if (!p.sel || !p.field || !p.panel) return;
+    syncPersonField(which);
+    var cur = p.sel.value || '';
+    var html = '';
+    Array.from(p.sel.options).forEach(function (o, idx) {
+      if (!o.value) return; // over placeholder row: the closed field shows it, the panel lists bookies only
+      var isNew = o.value === '__new__';
+      var hl = o.value === cur ? 'background:#1e3a5f;font-weight:bold;' : '';
+      var col = isNew ? 'color:#c9a227;font-weight:bold;' : ((o.dataset && o.dataset.akan) ? 'color:#fb923c;' : '');
+      html += '<div class="prow2" data-idx="' + idx + '" style="' + hl + col + '">' + esc(o.textContent) + '</div>';
+    });
+    p.panel.innerHTML = html;
+  }
+  function hidePersonPanels() {
+    ['entry', 'voucher', 'over'].forEach(function (w) {
+      var p = _personPick(w);
+      if (p.panel) p.panel.style.display = 'none';
+    });
+  }
+  function togglePersonPanel(which) {
+    var p = _personPick(which);
+    if (!p.panel) return;
+    if (p.panel.style.display === 'block') { p.panel.style.display = 'none'; return; }
+    hidePersonPanels();
+    renderPersonPanel(which);
+    p.panel.style.display = 'block';
+  }
+  function pickPersonPanel(which, idx) {
+    var p = _personPick(which);
+    if (!p.sel || !p.sel.options[idx]) return;
+    p.sel.value = p.sel.options[idx].value;
+    // Fire the select's own change listeners (hideExcl, onEntryPersonChange,
+    // renderVoucher, parseBoard) exactly as a native pick would.
+    p.sel.dispatchEvent(new Event('change', { bubbles: true }));
+    hidePersonPanels();
+    renderPersonPanel(which);
+  }
   function renderPeople() {
     // entry + voucher dropdowns - Master's own people.
     var vis = sortedPeople();
     var opts = vis.map(function (p) {
-      return '<option value="' + p.id + '">' + esc(p.name) + (p.role === 'akan' ? ' (အကန်)' : '') + '</option>';
+      return '<option value="' + p.id + '"' + (p.role === 'akan' ? ' data-akan="1" style="color:#fb923c"' : '') + '>' + esc(p.name) + (p.role === 'akan' ? ' (အကန်)' : '') + '</option>';
     }).join('');
     var ep = $('entryPerson'), vp = $('voucherPerson');
     var keepE = ep.value, keepV = vp.value;
@@ -178,6 +245,9 @@
     if (ep.value === '__new__') entryNewPersonShow(true); else entryNewPersonShow(false);
     vp.innerHTML = vis.length ? opts : '<option value="">—</option>';
     if (keepV && person(keepV)) vp.value = keepV;
+    hidePersonPanels(); // v2.26: panels are transient — a re-render closes them
+    syncPersonField('entry');
+    syncPersonField('voucher');
     // v2.20 (Pho Dec 9 21:15–21:23): over-limit hedge — the bookie is picked
     // from the app's own akan names only, never typed free. Rebuilt on
     // every render so a newly added akan person appears at once; the
@@ -187,8 +257,9 @@
       var keepOb = ob.value;
       ob.innerHTML = '<option value="">-- အကန်ဒိုင်ရွေးရန် --</option>' +
         sortedPeople().filter(function (p) { return p.role === 'akan'; })
-          .map(function (p) { return '<option value="' + p.id + '">' + esc(p.name) + '</option>'; }).join('');
+          .map(function (p) { return '<option value="' + p.id + '" data-akan="1" style="color:#fb923c">' + esc(p.name) + '</option>'; }).join('');
       if (keepOb && state.people.some(function (p) { return p.id === keepOb && p.role === 'akan'; })) ob.value = keepOb;
+      syncPersonField('over');
     }
     // list
     var listVis = sortedPeople();
@@ -209,6 +280,25 @@
       row.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     });
   }
+  // v2.26: wire the three picker buttons + panel row picks (once at boot).
+  // A tap anywhere outside a picker wrap closes all panels.
+  on('entryPersonField', 'click', function () { togglePersonPanel('entry'); });
+  on('voucherPersonField', 'click', function () { togglePersonPanel('voucher'); });
+  on('overBookieField', 'click', function () { togglePersonPanel('over'); });
+  ['entry', 'voucher', 'over'].forEach(function (w) {
+    var p = _personPick(w);
+    if (p.panel) p.panel.addEventListener('click', function (e) {
+      var r = e.target && e.target.closest ? e.target.closest('.prow2') : null;
+      if (r) pickPersonPanel(w, Number(r.getAttribute('data-idx')));
+    });
+  });
+  document.addEventListener('click', function (e) {
+    if (!e.target || !e.target.closest || !e.target.closest('.pwrap')) hidePersonPanels();
+  });
+  window.togglePersonPanel = togglePersonPanel; // harness + console
+  window.pickPersonPanel = pickPersonPanel; // harness + console
+  window.renderPersonPanel = renderPersonPanel; // harness + console
+  window.syncPersonField = syncPersonField; // harness + console
   // Pho Oct 22: numbers only - the dash inserts itself after the
   // 3-digit payout ("55010" -> "550-10"). His keyboard has no '/'.
   $('pPayout').addEventListener('input', function () {
@@ -266,6 +356,7 @@
     if (inp) inp.value = '';
     var sel = $('entryPerson');
     if (sel) sel.value = _inlinePrevPerson || '';
+    syncPersonField('entry');
     parseBoard();
   }
   function confirmEntryNewPerson() {
@@ -278,6 +369,7 @@
       if (inp) inp.value = '';
       save(); render();
       if (sel) sel.value = existing.id;
+      syncPersonField('entry');
       entryNewPersonShow(false);
       parseBoard();
       return;
@@ -287,6 +379,7 @@
     if (inp) inp.value = '';
     save(); render();
     if (sel) sel.value = np.id;
+    syncPersonField('entry');
     entryNewPersonShow(false);
     parseBoard();
   }
@@ -381,6 +474,7 @@
   $('board').addEventListener('input', hideExcl);
   $('entryPerson').addEventListener('change', hideExcl);
   $('entryPerson').addEventListener('change', onEntryPersonChange);
+  $('entryPerson').addEventListener('change', function () { syncPersonField('entry'); });
 
   /* ---------- paste (v2.14, Pho Dec 9: Paste + Share + Print, same as
      2D Agent Offline v1.0.17 / Football Ledger v2.64) ----------
@@ -799,6 +893,7 @@
     } else fallback();
   }
   $('voucherPerson').addEventListener('change', renderVoucher);
+  $('voucherPerson').addEventListener('change', function () { syncPersonField('voucher'); });
 
   /* ---------- voucher share / print (v2.14, Pho Dec 9: same as
      2D Agent Offline v1.0.17 / Football Ledger v2.64) ----------
@@ -1376,9 +1471,11 @@
   }
   function dismissOverConfirm() { hideOverConfirm(); }
   $('overShareBtn').addEventListener('click', function () { shareOver(this); });
+  $('overBookie').addEventListener('change', function () { syncPersonField('over'); });
   $('overConfirmYes').addEventListener('click', function () { confirmOverDeduct(this); });
   $('overConfirmNo').addEventListener('click', function () { dismissOverConfirm(); });
   window.overRows = overRows; // harness + console
+  window.renderPeople = renderPeople; // harness + console (v2.25: re-render tint check)
   window.overShareText = overShareText; // harness + console
   window.shareOver = shareOver; // harness + console
   window.confirmOverDeduct = confirmOverDeduct; // harness + console

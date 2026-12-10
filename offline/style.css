@@ -51,6 +51,18 @@ body { background: #101114; color: #ececec; }
 
 /* forms */
 select.inp, input.inp { width: 100%; padding: 11px 12px; border: 1px solid #3a3b41; border-radius: 10px; font-size: 14.5px; background: #232429; color: #ececec; margin-bottom: 9px; }
+
+/* v2.26 (Pho Dec 10: native select popups ignore per-<option> colors — the
+   live 2D screenshot showed "ချက်စု (အကန်)" BLACK in the native popup):
+   person pickers are a custom button + dropdown panel (2D Agent Offline
+   pattern). The hidden native <select> stays the single source of truth;
+   the button shows the pick; the panel rows are real HTML, so akan names
+   render orange. Applies to entry, voucher and over pickers. */
+.pwrap { position: relative; margin-bottom: 9px; }
+.pfield { display: block; width: 100%; padding: 11px 12px; border: 1px solid #3a3b41; border-radius: 10px; font-size: 14.5px; background: #232429; color: #ececec; text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ppanel { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 50; border: 1px solid #3a3b41; border-radius: 10px; max-height: 240px; overflow-y: auto; background: #232429; box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+.ppanel .prow2 { padding: 11px 12px; border-bottom: 1px solid #2c2d33; cursor: pointer; }
+.ppanel .prow2:last-child { border-bottom: none; }
 textarea.ta { width: 100%; background: #232429; border: 1px solid #3a3b41; border-radius: 10px; padding: 11px 12px; font-size: 14.5px; line-height: 1.8; min-height: 110px; resize: vertical; color: #ececec; }
 .frow { display: flex; gap: 8px; }
 .frow > * { flex: 1; min-width: 0; }
@@ -160,7 +172,7 @@ table.grid.akan th { background: #3a2323; }
 .prow { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; cursor: pointer; }
 
 /* Entry head: title + person select + keyboard toggle in ONE row (Pho Oct 24) */
-.backrow.ehead select { flex: 1; min-width: 0; }
+.backrow.ehead .pwrap { flex: 1; min-width: 0; }
 .backrow.ehead h2 { white-space: nowrap; }
 /* v2.22: both header buttons never shrink or wrap — the select absorbs all
    squeeze (min-width: 0), so the row stays one line at 360px. */
