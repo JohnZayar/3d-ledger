@@ -538,6 +538,41 @@
   $('board').addEventListener('input', hideExcl);
   $('entryPerson').addEventListener('change', hideExcl);
 
+  /* ---------- paste (v81/v42, Pho Dec 12: Online Paste) ----------
+     Ported from 3D Offline pasteToBoard. Read ONLY on Paste tap —
+     opening the board, typing, or saving must NEVER pull clipboard
+     text on its own. Bridge first (APK), then readText (Chrome asks
+     permission; denied -> long-press hint). */
+  function pasteToBoard() {
+    function done() { parseBoard(); $('board').focus(); }
+    function hint() { $('entryStatus').textContent = 'Paste မရပါ — စာကို long-press နဲ့ paste လုပ်ပါ'; }
+    var text = null;
+    try {
+      if (window.DeviceBridge && typeof window.DeviceBridge.getClipboardText === 'function') {
+        text = window.DeviceBridge.getClipboardText();
+      }
+    } catch (e) { text = null; }
+    if (typeof text === 'string') {
+      if (text) {
+        var b = $('board');
+        b.value = (b.value ? b.value + '\n' : '') + text;
+      }
+      done();
+      return;
+    }
+    if (navigator.clipboard && typeof navigator.clipboard.readText === 'function') {
+      navigator.clipboard.readText().then(function (t) {
+        if (t) {
+          var b2 = $('board');
+          b2.value = (b2.value ? b2.value + '\n' : '') + t;
+        }
+        done();
+      }, function () { hint(); });
+    } else hint();
+  }
+  on('pasteBtn', 'click', pasteToBoard);
+  window.pasteToBoard = pasteToBoard; // harness + console
+
   /* Long-press a preview/badbox row to delete that board line (Pho, Oct 24):
      hold ~0.5s on a row and the line is gone — no confirm, like the
      competitor apps. Rows carry their board line index in data-idx.
