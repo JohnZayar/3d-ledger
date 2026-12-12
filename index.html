@@ -48,8 +48,7 @@
     <div class="boardbar"><span>Last: <b id="lastTotal">0</b></span><span><b id="boardCount">0</b> ကွက် · Total <b id="boardTotal">0</b></span></div>
     <div class="prev" id="preview" style="display:none"></div>
     <div class="bad" id="badbox" style="display:none"></div>
-    <div class="btnrow"><button class="btn gray" id="scanBtn">စကန်</button><button class="btn gray" id="overBtn">အကျွံ</button><button class="btn gray" id="pasteBtn">Paste</button><input type="file" id="scanFile" accept="image/*" style="display:none"><input type="file" id="scanCam" accept="image/*" capture="environment" style="display:none"><button class="btn" id="saveBtn" disabled>သိမ်းမည်</button></div>
-    <div id="scanChoice" style="display:none" class="btnrow"><button class="btn gray" id="scanCamBtn">ကင်မရာ</button><button class="btn gray" id="scanPhotoBtn">Photo</button></div>
+    <div class="btnrow"><button class="btn gray" id="clearBtn">အကုန်ဖျက်</button><button class="btn gray" id="overBtn">အကျွံ</button><button class="btn gray" id="pasteBtn">Paste</button><button class="btn" id="saveBtn" disabled>သိမ်းမည်</button></div>
     <button class="btn" id="exclSaveBtn" style="display:none">ဖယ်ထုတ်ပြီး သိမ်း</button>
     <div class="status" id="entryStatus"></div>
     <style>.krow.scroll{display:flex;gap:6px;margin-bottom:6px}.kscroll{display:flex;gap:6px;overflow-x:auto;flex:1;-webkit-overflow-scrolling:touch}.kscroll .k{flex:0 0 auto;padding:6px 12px;font-size:14px}.krow.scroll>.k.sym{flex:0 0 auto;padding:11px 30px;font-size:19px}.kscroll::-webkit-scrollbar{height:3px}.kscroll::-webkit-scrollbar-thumb{background:#c9a227;border-radius:2px}</style>
@@ -113,6 +112,17 @@
   <section class="sec" id="sec-over">
     <div class="backrow"><span class="back" data-go="home">&larr;</span><h2>အကျွံ</h2></div>
     <div id="overBox"></div>
+    <div class="btnrow" id="overShareRow" style="display:none">
+      <select class="inp" id="overBookie" style="flex:1 1 0;color:#fb923c"><option value="">-- အကန်ဒိုင်ရွေးရန် --</option></select>
+      <button class="btn" id="overShareBtn">Share</button>
+    </div>
+    <div id="overConfirmBar" style="display:none">
+      <div class="status">ပို့ပြီးပြီလား — လည်ဂျာက နှုတ်မလား?</div>
+      <div class="btnrow">
+        <button class="btn" id="overConfirmYes">✅ နှုတ်မယ်</button>
+        <button class="btn gray" id="overConfirmNo">✕ မနှုတ်ဘူး</button>
+      </div>
+    </div>
     <button class="btn" id="overCopyBtn" style="display:none">Copy အကျွံ</button>
     <textarea class="ta" id="overText" readonly style="display:none;margin-top:9px;min-height:80px"></textarea>
     <div class="status" id="overStatus"></div>
@@ -148,7 +158,7 @@
   <!-- ဆက်တင် -->
   <section class="sec" id="sec-settings">
     <div class="backrow"><span class="back" data-go="home">&larr;</span><h2>ဆက်တင်</h2></div>
-    <div class="setrow"><span>App Version</span><b>v81</b></div>
+    <div class="setrow"><span>App Version</span><b>v82</b></div>
     <div class="setrow"><span>ပွဲစဉ်</span><button class="danger" id="closeToggle">ပွဲစဉ် ပိတ်မည်</button></div>
     <div class="setrow"><span>Server Sync</span><button class="sbtn" id="syncNowBtn">Sync</button></div>
     <input class="inp" id="serverEmail" type="email" autocomplete="off" placeholder="Server email">
@@ -234,6 +244,6 @@
 <!-- All static elements must stay ABOVE these scripts: app.js wires buttons at load time, so anything below never gets listeners (lineMenu buttons were dead, Oct 25). -->
 <script src="parser3d.js?v=33"></script>
 <script src="sync3d.js?v=10"></script>
-<script src="app.js?v=62"></script>
+<script src="app.js?v=63"></script>
 </body>
 </html>
