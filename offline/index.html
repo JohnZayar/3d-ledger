@@ -108,6 +108,11 @@
     <!-- v2.20 (Pho Dec 9 21:15–21:23): hedge send — the bookie is picked from
          the app's own akan names only, never typed free. -->
     <div class="pwrap" id="overBookieWrap"><select class="inp" id="overBookie" hidden><option value="">-- အကန်ဒိုင်ရွေးရန် --</option></select><button type="button" class="pfield" id="overBookieField">-- အကန်ဒိုင်ရွေးရန် -- ▾</button><div class="ppanel" id="overBookiePanel" style="display:none"></div></div>
+    <div class="btnrow" id="overChunkRow">
+      <button class="btn gray" data-chunk="10">10</button>
+      <button class="btn gray" data-chunk="20">20</button>
+      <button class="btn gray" data-chunk="30">30</button>
+    </div>
     <div id="overBox"></div>
     <div class="btnrow" id="overBtnRow" style="display:none">
       <button class="btn" id="overCopyBtn">Copy အကျွံ</button>
@@ -154,7 +159,7 @@
   <!-- ဆက်တင် -->
   <section class="sec" id="sec-settings">
     <div class="backrow"><span class="back" data-go="home">&larr;</span><h2>ဆက်တင်</h2></div>
-    <div class="setrow"><span>App Version</span><b>Offline v2.27</b></div>
+    <div class="setrow"><span>App Version</span><b>Offline v2.28</b></div>
     <div class="setrow"><span>ပွဲစဉ်</span><button class="danger" id="closeToggle">ပွဲစဉ် ပိတ်မည်</button></div>
     <div class="setrow"><span>App Reset</span><button class="danger" id="resetBtn">အကုန် ရှင်း</button></div>
   </section>
@@ -282,7 +287,7 @@
 <div id="printArea" aria-hidden="true"></div>
 <!-- All static elements must stay ABOVE these scripts: app.js wires buttons at load time, so anything below never gets listeners (lineMenu buttons were dead, Oct 25). -->
 <script src="parser3d.js?v=41"></script>
-<script src="app.js?v=47"></script>
+<script src="app.js?v=48"></script>
 <div id="gate" class="gate" style="display:none"></div>
 <script src="gate.js"></script>
 
