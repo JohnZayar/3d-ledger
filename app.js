@@ -573,6 +573,31 @@
   on('pasteBtn', 'click', pasteToBoard);
   window.pasteToBoard = pasteToBoard; // harness + console
 
+  /* Dec 12 (Pho): စကန် -> အကုန်ဖျက်; double-tap board = phone keyboard
+     (single tap keeps inputmode=none, blur restores it). */
+  on('clearBtn', 'click', function () {
+    $('board').value = '';
+    parseBoard();
+    $('entryStatus').textContent = '';
+  });
+  (function () {
+    var ta = $('board'), lastTap = 0, kbArmed = false;
+    ta.addEventListener('click', function () {
+      var now = Date.now();
+      if (now - lastTap < 400) {
+        kbArmed = true;
+        ta.removeAttribute('inputmode');
+        ta.blur();
+        setTimeout(function () { ta.focus(); kbArmed = false; }, 50);
+      }
+      lastTap = now;
+    });
+    ta.addEventListener('blur', function () {
+      if (kbArmed) { kbArmed = false; return; }
+      ta.setAttribute('inputmode', 'none');
+    });
+  })();
+
   /* Long-press a preview/badbox row to delete that board line (Pho, Oct 24):
      hold ~0.5s on a row and the line is gone — no confirm, like the
      competitor apps. Rows carry their board line index in data-idx.
@@ -588,21 +613,12 @@
     $('board').focus();
   }
   function bindRowDelete(el) {
-    var timer = null, sx = 0, sy = 0;
-    el.addEventListener('pointerdown', function (e) {
+    // Dec 12 (Pho): တတန်းခြင်းထိဖျက် — single tap on a preview/badbox
+    // row deletes that board line (was long-press).
+    el.addEventListener('click', function (e) {
       var row = e.target.closest ? e.target.closest('[data-idx]') : null;
       if (!row) return;
-      var li = parseInt(row.getAttribute('data-idx'), 10);
-      sx = e.clientX || 0; sy = e.clientY || 0;
-      timer = setTimeout(function () { timer = null; deleteBoardLine(li); }, 500);
-    });
-    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) {
-      el.addEventListener(ev, function () { if (timer) { clearTimeout(timer); timer = null; } });
-    });
-    el.addEventListener('pointermove', function (e) {
-      if (!timer) return;
-      var dx = (e.clientX || 0) - sx, dy = (e.clientY || 0) - sy;
-      if (dx * dx + dy * dy > 144) { clearTimeout(timer); timer = null; }
+      deleteBoardLine(parseInt(row.getAttribute('data-idx'), 10));
     });
     el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   }
@@ -1454,6 +1470,8 @@
       .sort(function (a, b) { return totals[b] - totals[a]; });
     overLines = rows.map(function (n) { return n + '=' + (totals[n] - s.limit); }).join('\n');
     $('overCopyBtn').style.display = rows.length ? 'block' : 'none';
+    var osr = $('overShareRow'); if (osr) osr.style.display = rows.length ? 'flex' : 'none';
+    fillOverBookie();
     if (!rows.length) { $('overBox').innerHTML = '<div class="empty">မရှိသေး</div>'; return; }
     var html = '<table class="grid"><tr><th>ဂဏန်း</th><th>စုစုပေါင်း</th><th>အကျွံ</th></tr>';
     rows.forEach(function (n) {
@@ -1479,6 +1497,88 @@
       try { done(document.execCommand('copy')); } catch (e) { done(false); }
     }
   });
+
+
+  /* ---------- over Share + deduct (v82, Pho Dec 12; ported from
+     3D Offline v2.20) ---------- */
+  function overRows() {
+    var s = sess();
+    var totals = totalsByNumber();
+    return Object.keys(totals)
+      .filter(function (n) { return totals[n] > s.limit; })
+      .sort(function (a, b) { return totals[b] - totals[a]; })
+      .map(function (n) { return { n: n, excess: totals[n] - s.limit }; });
+  }
+  function fillOverBookie() {
+    var sel = $('overBookie');
+    if (!sel) return;
+    var cur = sel.value;
+    var akans = visiblePeople().filter(function (p) { return p.role === 'akan'; });
+    sel.innerHTML = '<option value="">-- အကန်ဒိုင်ရွေးရန် --</option>' + akans.map(function (p) {
+      return '<option value="' + p.id + '">' + esc(p.name) + ' (အကန်)</option>';
+    }).join('');
+    if (cur) sel.value = cur;
+  }
+  function overBookie() {
+    var sel = $('overBookie');
+    var p = sel && sel.value && person(sel.value);
+    return (p && p.role === 'akan') ? p : null;
+  }
+  function overShareText(bookieName, rows) {
+    return bookieName + '\n' + fmtDate(sess().date) + '\n' +
+      rows.map(function (r) { return r.n + '=' + r.excess; }).join('\n');
+  }
+  function shareOver() {
+    var rows = overRows();
+    if (!rows.length) { $('overStatus').textContent = 'အကျွံ မရှိပါ'; return; }
+    var p = overBookie();
+    if (!p) { $('overStatus').textContent = '❌ ဒိုင် နာမည် ရွေးပါ'; return; }
+    var text = overShareText(p.name, rows);
+    if (navigator.share) {
+      navigator.share({ title: 'အကျွံ', text: text }).then(function () {}, function () {});
+    } else if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        $('overStatus').textContent = 'Copy ပြီး — Viber မှာ paste ပို့ပါ';
+      }, function () {});
+    }
+    $('overConfirmBar').style.display = 'block';
+  }
+  var overConfirmBusy = false;
+  function confirmOverDeduct() {
+    if (overConfirmBusy) return;
+    overConfirmBusy = true;
+    try {
+      if (winLocked()) { $('overStatus').textContent = lockPrefix() + ' — နှုတ် မရတော့ပါ'; return; }
+      var rows = overRows(); // fresh recompute — double-send guard
+      if (!rows.length) { $('overConfirmBar').style.display = 'none'; $('overStatus').textContent = 'အကျွံ မရှိပါ'; return; }
+      var p = overBookie();
+      if (!p) { $('overStatus').textContent = '❌ ဒိုင် နာမည် ရွေးပါ'; return; }
+      var s = sess();
+      var batchNo = 1;
+      sessRecords().forEach(function (r) {
+        if (r.personId === p.id && r.batchNo >= batchNo) batchNo = r.batchNo + 1;
+      });
+      var total = 0;
+      rows.forEach(function (r) {
+        total += r.excess;
+        var rec = {
+          id: uid(), sessionId: s.id, personId: p.id, batchNo: batchNo,
+          lineId: uid(), number: r.n, amount: r.excess,
+          formula: r.n, isFormula: false, agentId: null
+        };
+        state.records.push(rec);
+        Q('create', '3d_records', rec.id, rec);
+      });
+      save(); render();
+      $('overConfirmBar').style.display = 'none';
+      $('overStatus').textContent = '✅ အထွက် သိမ်းပြီးပြီ — ' + p.name + ' ' + fmt(total);
+    } finally { overConfirmBusy = false; }
+  }
+  on('overShareBtn', 'click', shareOver);
+  on('overConfirmYes', 'click', confirmOverDeduct);
+  on('overConfirmNo', 'click', function () { $('overConfirmBar').style.display = 'none'; });
+  window.overRows = overRows; // harness + console
+  window.overShareText = overShareText; // harness + console
 
   /* ---------- settings ---------- */
   $('resetBtn').addEventListener('click', function () {
