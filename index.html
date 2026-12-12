@@ -111,6 +111,11 @@
   <!-- အကျွံ -->
   <section class="sec" id="sec-over">
     <div class="backrow"><span class="back" data-go="home">&larr;</span><h2>အကျွံ</h2></div>
+    <div class="btnrow" id="overChunkRow">
+      <button class="btn gray" data-chunk="10">10</button>
+      <button class="btn gray" data-chunk="20">20</button>
+      <button class="btn gray" data-chunk="30">30</button>
+    </div>
     <div id="overBox"></div>
     <div class="btnrow" id="overShareRow" style="display:none">
       <select class="inp" id="overBookie" style="flex:1 1 0;color:#fb923c"><option value="">-- အကန်ဒိုင်ရွေးရန် --</option></select>
@@ -158,7 +163,7 @@
   <!-- ဆက်တင် -->
   <section class="sec" id="sec-settings">
     <div class="backrow"><span class="back" data-go="home">&larr;</span><h2>ဆက်တင်</h2></div>
-    <div class="setrow"><span>App Version</span><b>v82</b></div>
+    <div class="setrow"><span>App Version</span><b>v83</b></div>
     <div class="setrow"><span>ပွဲစဉ်</span><button class="danger" id="closeToggle">ပွဲစဉ် ပိတ်မည်</button></div>
     <div class="setrow"><span>Server Sync</span><button class="sbtn" id="syncNowBtn">Sync</button></div>
     <input class="inp" id="serverEmail" type="email" autocomplete="off" placeholder="Server email">
@@ -244,6 +249,6 @@
 <!-- All static elements must stay ABOVE these scripts: app.js wires buttons at load time, so anything below never gets listeners (lineMenu buttons were dead, Oct 25). -->
 <script src="parser3d.js?v=33"></script>
 <script src="sync3d.js?v=10"></script>
-<script src="app.js?v=63"></script>
+<script src="app.js?v=64"></script>
 </body>
 </html>
