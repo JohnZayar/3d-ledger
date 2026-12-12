@@ -529,6 +529,41 @@
   $('board').addEventListener('input', hideExcl);
   $('entryPerson').addEventListener('change', hideExcl);
   $('entryPerson').addEventListener('change', onEntryPersonChange);
+
+  /* ---------- paste (v81/v42, Pho Dec 12: Online Paste) ----------
+     Ported from 3D Offline pasteToBoard. Read ONLY on Paste tap —
+     opening the board, typing, or saving must NEVER pull clipboard
+     text on its own. Bridge first (APK), then readText (Chrome asks
+     permission; denied -> long-press hint). */
+  function pasteToBoard() {
+    function done() { parseBoard(); $('board').focus(); }
+    function hint() { $('entryStatus').textContent = 'Paste မရပါ — စာကို long-press နဲ့ paste လုပ်ပါ'; }
+    var text = null;
+    try {
+      if (window.DeviceBridge && typeof window.DeviceBridge.getClipboardText === 'function') {
+        text = window.DeviceBridge.getClipboardText();
+      }
+    } catch (e) { text = null; }
+    if (typeof text === 'string') {
+      if (text) {
+        var b = $('board');
+        b.value = (b.value ? b.value + '\n' : '') + text;
+      }
+      done();
+      return;
+    }
+    if (navigator.clipboard && typeof navigator.clipboard.readText === 'function') {
+      navigator.clipboard.readText().then(function (t) {
+        if (t) {
+          var b2 = $('board');
+          b2.value = (b2.value ? b2.value + '\n' : '') + t;
+        }
+        done();
+      }, function () { hint(); });
+    } else hint();
+  }
+  on('pasteBtn', 'click', pasteToBoard);
+  window.pasteToBoard = pasteToBoard; // harness + console
   on('entryPersonField', 'click', toggleEntryPersonPanel);
   on('entryPersonPanel', 'click', function (e) {
     var t = (e.target && e.target.closest) ? e.target.closest('[data-pick]') : null;
