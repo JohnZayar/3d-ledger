@@ -564,6 +564,31 @@
   }
   on('pasteBtn', 'click', pasteToBoard);
   window.pasteToBoard = pasteToBoard; // harness + console
+
+  /* Dec 12 (Pho): စကန် -> အကုန်ဖျက်; double-tap board = phone keyboard
+     (single tap keeps inputmode=none, blur restores it). */
+  on('clearBtn', 'click', function () {
+    $('board').value = '';
+    parseBoard();
+    $('entryStatus').textContent = '';
+  });
+  (function () {
+    var ta = $('board'), lastTap = 0, kbArmed = false;
+    ta.addEventListener('click', function () {
+      var now = Date.now();
+      if (now - lastTap < 400) {
+        kbArmed = true;
+        ta.removeAttribute('inputmode');
+        ta.blur();
+        setTimeout(function () { ta.focus(); kbArmed = false; }, 50);
+      }
+      lastTap = now;
+    });
+    ta.addEventListener('blur', function () {
+      if (kbArmed) { kbArmed = false; return; }
+      ta.setAttribute('inputmode', 'none');
+    });
+  })();
   on('entryPersonField', 'click', toggleEntryPersonPanel);
   on('entryPersonPanel', 'click', function (e) {
     var t = (e.target && e.target.closest) ? e.target.closest('[data-pick]') : null;
@@ -593,21 +618,12 @@
     $('board').focus();
   }
   function bindRowDelete(el) {
-    var timer = null, sx = 0, sy = 0;
-    el.addEventListener('pointerdown', function (e) {
+    // Dec 12 (Pho): တတန်းခြင်းထိဖျက် — single tap on a preview/badbox
+    // row deletes that board line (was long-press).
+    el.addEventListener('click', function (e) {
       var row = e.target.closest ? e.target.closest('[data-idx]') : null;
       if (!row) return;
-      var li = parseInt(row.getAttribute('data-idx'), 10);
-      sx = e.clientX || 0; sy = e.clientY || 0;
-      timer = setTimeout(function () { timer = null; deleteBoardLine(li); }, 500);
-    });
-    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) {
-      el.addEventListener(ev, function () { if (timer) { clearTimeout(timer); timer = null; } });
-    });
-    el.addEventListener('pointermove', function (e) {
-      if (!timer) return;
-      var dx = (e.clientX || 0) - sx, dy = (e.clientY || 0) - sy;
-      if (dx * dx + dy * dy > 144) { clearTimeout(timer); timer = null; }
+      deleteBoardLine(parseInt(row.getAttribute('data-idx'), 10));
     });
     el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   }
