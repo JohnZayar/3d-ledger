@@ -1386,6 +1386,46 @@
       .sort(function (a, b) { return totals[b] - totals[a]; })
       .map(function (n) { return { n: n, excess: totals[n] - s.limit }; });
   }
+  /* Dec 12 (Pho): အကျွံ 10/20/30 ခွဲ — pills toggle, per-chunk Share,
+     ✅ deducts only the staged chunk. */
+  var overChunk = 0;      // 0 = whole list
+  var overStaged = null;  // chunk rows staged by Share, awaiting ✅
+  function overChunks(rows) {
+    if (!overChunk || rows.length <= overChunk) return null;
+    var out = [];
+    for (var i = 0; i < rows.length; i += overChunk) out.push(rows.slice(i, i + overChunk));
+    return out;
+  }
+  function overTableHtml(rows) {
+    var html = '<table class="grid"><tr><th>ဂဏန်း</th><th>အကျွံ</th></tr>';
+    rows.forEach(function (r) {
+      html += '<tr><td>' + r.n + '</td><td class="neg">' + fmt(r.excess) + '</td></tr>';
+    });
+    return html + '</table>';
+  }
+  function renderOverChunks(rows) {
+    var chunks = overChunks(rows);
+    document.querySelectorAll('#overChunkRow [data-chunk]').forEach(function (b) {
+      b.className = 'btn' + (Number(b.getAttribute('data-chunk')) === overChunk ? '' : ' gray');
+    });
+    if (!chunks) return null;
+    var html = '', start = 0;
+    chunks.forEach(function (c, ci) {
+      html += '<div class="btnrow" style="align-items:center;margin-top:12px">' +
+        '<div style="flex:1 1 0;font-weight:700">အစောင် ' + (ci + 1) + ' · ' + (start + 1) + '–' + (start + c.length) + '</div>' +
+        '<button class="btn overChunkShare" data-ci="' + ci + '" style="flex:0 0 auto;padding:11px 18px">Share</button></div>' +
+        overTableHtml(c);
+      start += c.length;
+    });
+    return html;
+  }
+  document.querySelectorAll('#overChunkRow [data-chunk]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var n = Number(b.getAttribute('data-chunk'));
+      overChunk = (overChunk === n) ? 0 : n;
+      renderOver();
+    });
+  });
   function renderOver() {
     var rows = overRows();
     var s = sess();
@@ -1395,11 +1435,10 @@
     // v2.23 (Pho Dec 9 21:59: "စုစုပေါင်းမဖြုတ်လိုက်ဘူးတယ်မေ့တာကို") — the
     // စုစုပေါင်း column is GONE from the over table: number + excess only
     // ("စုစုပေါင်းမပြဘူးဖြုတ်မယ် ဂဏန်းငွေပဲပြမယ်", Pho Dec 9 21:27).
-    var html = '<table class="grid"><tr><th>ဂဏန်း</th><th>အကျွံ</th></tr>';
-    rows.forEach(function (r) {
-      html += '<tr><td>' + r.n + '</td><td class="neg">' + fmt(r.excess) + '</td></tr>';
-    });
-    $('overBox').innerHTML = html + '</table>';
+    var chunkHtml = renderOverChunks(rows);
+    $('overShareBtn').style.display = chunkHtml ? 'none' : '';
+    if (chunkHtml) { $('overBox').innerHTML = chunkHtml; bindChunkShares(); return; }
+    $('overBox').innerHTML = overTableHtml(rows);
   }
   $('overCopyBtn').addEventListener('click', function () {
     if (!overLines) return;
@@ -1439,8 +1478,19 @@
   }
   function showOverConfirm() { $('overConfirmBar').style.display = 'block'; }
   function hideOverConfirm() { $('overConfirmBar').style.display = 'none'; }
-  function shareOver(btn) {
-    var rows = overRows();
+  function bindChunkShares() {
+    document.querySelectorAll('.overChunkShare').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var chunks = overChunks(overRows());
+        if (!chunks) return;
+        overStaged = chunks[Number(b.getAttribute('data-ci'))];
+        shareOver(this, overStaged);
+      });
+    });
+  }
+  function shareOver(btn, staged) {
+    var rows = staged || overRows();
+    if (!staged) overStaged = null;
     if (!rows.length) { $('overStatus').textContent = 'အကျွံ မရှိပါ'; return Promise.resolve('no-over'); }
     var p = overBookie();
     if (!p) { $('overStatus').textContent = '❌ ဒိုင် နာမည် ရွေးပါ'; return Promise.resolve('no-bookie'); }
@@ -1455,6 +1505,14 @@
     if (btn) btn.disabled = true;
     try {
       var rows = overRows(); // fresh recompute — double-send guard
+      if (overStaged) {
+        var fresh = {};
+        rows.forEach(function (r) { fresh[r.n] = r.excess; });
+        rows = overStaged
+          .filter(function (r) { return fresh[r.n] > 0; })
+          .map(function (r) { return { n: r.n, excess: Math.min(r.excess, fresh[r.n]) }; });
+        overStaged = null;
+      }
       if (!rows.length) { hideOverConfirm(); $('overStatus').textContent = 'အကျွံ မရှိပါ'; return Promise.resolve('no-over'); }
       var p = overBookie();
       if (!p) { $('overStatus').textContent = '❌ ဒိုင် နာမည် ရွေးပါ'; return Promise.resolve('no-bookie'); }
