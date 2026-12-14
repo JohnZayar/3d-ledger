@@ -1,4 +1,13 @@
 /* 3D formula parser — implements ONLY the confirmed canon (Pho, Oct 22, 2026).
+ * Parser v36 (Pho, Dec 14): duplicates NEVER merge — every written
+ * member expands independently and overlaps are kept
+ * ('963.658.963.651R5500' = 24 / 132,000, was 18 / 99,000 with the
+ * second 963 dropped). Member union + permutation tail + triple-string
+ * reverse no longer dedupe; split branches no longer steal a 3-digit
+ * non-money tail (110/120/963... are numbers, never money — Pho's
+ * multiple-of-50 rule) as a straight amount. Distinct perms within
+ * ONE number (112 -> 3) and Rule B adjacent same-set grouping in
+ * split pricing are canon and unchanged.
  * Parser v35 (Pho, Dec 14): separator rewrite — between numbers any
  * of , . ~ _ / * ' " - • ` ´ ; between number and amount space = - /
  * ( ) { } [ ] any. New here: ' " • ` ´ between numbers, [ ] amount
@@ -299,8 +308,13 @@
     // number ('671 10000r2000' -> numbers 671+100, amount '00' -> red).
     // v31 also tolerates a stray '/' or '.' between the number and the
     // amount ('414/ 10000r1000', '670 .10000r2000').
-    m = s.match(/^(\d{3})[\s\/\.]*=\s*(\d+)\s*(?:\u1000\u103b\u1014\u103a\u1021\u102c|\u1000\u103b\u1014\u103a|R|r|\u1021\u102c)\s*(\d+)$/) ||
-        s.match(/^(\d{3})[\s\/\.]+(\d+)\s*(?:\u1000\u103b\u1014\u103a\u1021\u102c|\u1000\u103b\u1014\u103a|R|r|\u1021\u102c)\s*(\d+)$/) ||
+    var mEq5 = s.match(/^(\d{3})[\s\/\.]*=\s*(\d+)\s*(?:\u1000\u103b\u1014\u103a\u1021\u102c|\u1000\u103b\u1014\u103a|R|r|\u1021\u102c)\s*(\d+)$/);
+    var mSp5 = s.match(/^(\d{3})[\s\/\.]+(\d+)\s*(?:\u1000\u103b\u1014\u103a\u1021\u102c|\u1000\u103b\u1014\u103a|R|r|\u1021\u102c)\s*(\d+)$/);
+    // v36 money guard: a 3-digit tail that is not a multiple of 50 is
+    // a NUMBER, never money (Pho) — '963.963R500' is listperm over two
+    // 963s (12), not a split at amount 963. Fall through to members.
+    if (mSp5 && mSp5[2].length === 3 && parseInt(mSp5[2], 10) % 50 !== 0) mSp5 = null;
+    m = mEq5 || mSp5 ||
         // v34 (Pho, Dec 14): hyphen split writing '436-500r200' — one
         // number, hyphen, straight amount, reverse marker + amount.
         // Exactly one hyphen, and both amounts must be multiples of 50 (Pho:
@@ -334,11 +348,9 @@
     if (m && m[1].length % 3 === 0) {
       var trNums = m[1].match(/\d{3}/g), trAmt = parseInt(m[2], 10);
       if (trAmt > 0) {
-        var seenT = {}, allT = [];
+        var allT = [];
         trNums.forEach(function (n) {
-          perms3(n[0], n[1], n[2]).forEach(function (pn) {
-            if (!seenT[pn]) { seenT[pn] = 1; allT.push(pn); }
-          });
+          perms3(n[0], n[1], n[2]).forEach(function (pn) { allT.push(pn); });
         });
         return finish(allT, trAmt, raw, 'listperm');
       }
@@ -362,7 +374,7 @@
     // Space-separated subjects (Pho Oct 22): "567 765 15000k1000"-family.
     // Split with optional kyan-count check + stacked marker.
     m = s.match(/^(\d{3}(?:\s+\d{3})+?)(?!\d)[\s\/\.]*(\d+)\s*(?:ကျန်အာ|ကျန်|အာ|R|r|@|\/)\s*(?:(\d+)\s*ကွက်\s*)?(\d+)$/);
-    if (m) {
+    if (m && !(m[2].length === 3 && parseInt(m[2], 10) % 50 !== 0)) {
       var subs2 = m[1].split(/\s+/);
       var sA = parseInt(m[2], 10), oA = parseInt(m[4], 10);
       if (!(sA > 0) || !(oA > 0)) return invalid(raw);
@@ -376,7 +388,7 @@
     }
     // Space subjects + ကျန်<count>ကွက် form: "567 765 15000k4q5000".
     m = s.match(/^(\d{3}(?:\s+\d{3})+?)(?!\d)[\s\/\.]*(\d+)ကျန်\s*(\d+)\s*ကွက်\s*(\d+)$/);
-    if (m) {
+    if (m && !(m[2].length === 3 && parseInt(m[2], 10) % 50 !== 0)) {
       var subs3 = m[1].split(/\s+/);
       var sA3 = parseInt(m[2], 10), cnt3 = parseInt(m[3], 10), oA3 = parseInt(m[4], 10);
       if (!(sA3 > 0) || !(oA3 > 0)) return invalid(raw);
@@ -396,7 +408,7 @@
     // this branch only ADDS forms (a marker after the amount is required,
     // so it steals nothing the member loop already parses).
     m = s.match(/^(\d{3}(?:[\s.,~\-:*/]+\d{3})+?)(?!\d)\s*=?\s*(\d+)\s*(?:ကျန်အာ|ကျန်|အာ|R|r|@|\/)\s*(?:(\d+)\s*ကွက်\s*)?(\d+)$/);
-    if (m) {
+    if (m && !(m[2].length === 3 && parseInt(m[2], 10) % 50 !== 0)) {
       var subsM = m[1].split(/[\s.,~\-:*/]+/);
       var sAM = parseInt(m[2], 10), oAM = parseInt(m[4], 10);
       if (!(sAM > 0) || !(oAM > 0)) return invalid(raw);
@@ -419,6 +431,21 @@
       var rSP = finishItems(spP.straights.concat(spP.kyans), raw, 'split');
       rSP.head = subsP.length;
       return rSP;
+    }
+    // Space subjects, permutation list (v36): "963 658R500" /
+    // "963 963R500" — placed AFTER the split branches, so a money
+    // amount still reads as split ('436 500r200' = 6/1,500) and only
+    // a non-money 3-digit tail falls here as another member.
+    // Duplicates expand per occurrence, never merged.
+    m = s.match(/^(\d{3}(?:\s+\d{3})+)\s*(?:R|r|\u1021\u102c|@)\s*(\d+)$/);
+    if (m) {
+      var lpAmt = parseInt(m[2], 10);
+      if (!(lpAmt > 0)) return invalid(raw);
+      var lpAll = [];
+      m[1].split(/\s+/).forEach(function (n) {
+        perms3(n[0], n[1], n[2]).forEach(function (pn) { lpAll.push(pn); });
+      });
+      return finish(lpAll, lpAmt, raw, 'listperm');
     }
     // Space subjects, straight list: "567 765 15000".
     m = s.match(/^(\d{3}(?:\s+\d{3})+?)\s+(\d+)$/);
@@ -631,9 +658,11 @@
       break;
     }
 
-    var seen = {}, S = [];
+    // v36: duplicates never merge — S keeps every written occurrence
+    // and every formula overlap ('963.963R500' expands both 963s).
+    var S = [];
     members.forEach(function (mem2) {
-      mem2.nums.forEach(function (n) { if (!seen[n]) { seen[n] = 1; S.push(n); } });
+      mem2.nums.forEach(function (n) { S.push(n); });
     });
 
     if (rest === '') {
@@ -701,11 +730,9 @@
     if (tm) {
       var pAmt = parseInt(tm[1], 10);
       if (!(pAmt > 0)) return invalid(raw);
-      var seenP = {}, all = [];
+      var all = [];
       S.forEach(function (n) {
-        perms3(n[0], n[1], n[2]).forEach(function (pn) {
-          if (!seenP[pn]) { seenP[pn] = 1; all.push(pn); }
-        });
+        perms3(n[0], n[1], n[2]).forEach(function (pn) { all.push(pn); });
       });
       return finish(all, pAmt, raw, (members.length === 1 && S.length === 1) ? 'perm' : 'listperm');
     }
