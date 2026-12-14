@@ -637,6 +637,7 @@
     $('board').value = '';
     parseBoard();
     $('entryStatus').textContent = '';
+    var ss = $('scanStatus'); if (ss) { ss.textContent = ''; ss.style.display = 'none'; }
   });
   (function () {
     var ta = $('board'), lastTap = 0, kbArmed = false;
@@ -767,9 +768,13 @@
 (function () {
   var SCAN_APP = '3d';
   function scanSay(msg) {
+    // ONE status only (Pho Dec 14: warning + 'Scan လုပ်နေတယ်' showed
+    // twice). scanStatus and entryStatus sit next to each other, so
+    // mirroring msg into both printed every Scan message twice.
+    // entryStatus is only a fallback for stale HTML with no scanStatus.
     var el = document.getElementById('scanStatus');
-    if (el) { el.textContent = msg; el.style.display = msg ? 'block' : 'none'; }
-    var es = document.getElementById('entryStatus'); if (es && msg) es.textContent = msg;
+    if (el) { el.textContent = msg; el.style.display = msg ? 'block' : 'none'; return; }
+    var es = document.getElementById('entryStatus'); if (es) es.textContent = msg;
   }
   function scanOffline() { return typeof navigator !== 'undefined' && navigator.onLine === false; }
   var OFFLINE_MSG = '📴 အင်တာနက် မရှိပါ — Scan က internet ရှိမှ ရမယ်။ ကျန်တာ offline အတိုင်း သုံးလို့ရတယ်။';
