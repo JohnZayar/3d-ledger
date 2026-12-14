@@ -38,7 +38,9 @@
   <section class="sec" id="sec-entry">
     <div class="backrow ehead"><span class="back" data-go="home">&larr;</span><div class="pwrap" id="entryPersonWrap"><select class="inp" id="entryPerson" hidden></select><button type="button" class="pfield" id="entryPersonField">— ▾</button><div class="ppanel" id="entryPersonPanel" style="display:none"></div></div><button class="kbt" id="kbToggle" type="button">⌨</button><button class="kbt gold" id="saveBtn" type="button" disabled>သိမ်းမည်</button></div>
     <div id="entryNewPersonInline" style="display:none;gap:6px;margin:6px 0"><input class="inp" id="entryNewPersonName" placeholder="လူသစ် နာမည်"><button class="btn" id="entryNewPersonOk" type="button">အတည်</button><button class="btn" id="entryNewPersonCancel" type="button">မလုပ်တော့</button></div>
-    <textarea class="ta board" id="board" inputmode="none" placeholder="123@500"></textarea>
+    <style>#scanCompare{display:flex;gap:8px;align-items:stretch}#scanCompare #board{flex:1 1 auto;min-width:0;width:100%;box-sizing:border-box}#scanCompare.has-photo #board{flex:0 0 calc(55% - 4px);width:calc(55% - 4px)}#scanPhotoPane{flex:0 0 calc(45% - 4px);width:calc(45% - 4px);position:relative;min-height:44vh}#scanPhotoPane img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#0d0d0d;border:1px solid #444;border-radius:10px;box-sizing:border-box}#scanPhotoHint{position:absolute;left:0;right:0;bottom:0;padding:4px 6px;font-size:12px;text-align:center;color:#ffd94a;background:rgba(0,0,0,.55);border-radius:0 0 10px 10px;pointer-events:none}#scanPhotoClose{position:absolute;top:4px;right:4px;width:30px;height:30px;border:0;border-radius:15px;background:rgba(0,0,0,.65);color:#fff;font-size:15px;line-height:1;z-index:2}#scanPhotoOverlay{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.94);display:none}#scanPhotoOverlay img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}#scanPhotoOverlayClose{position:absolute;top:14px;right:14px;padding:10px 16px;border:0;border-radius:20px;background:#c9a227;color:#111;font-size:15px;font-weight:700;z-index:2}</style>
+    <div id="scanCompare"><textarea class="ta board" id="board" inputmode="none" placeholder="123@500"></textarea><div id="scanPhotoPane" style="display:none"><img id="scanPhotoImg" alt="မူရင်း"><button type="button" id="scanPhotoClose" aria-label="ပုံပိတ်">✕</button><div id="scanPhotoHint">မူရင်း · နှိပ်၍ ကြီး</div></div></div>
+    <div id="scanPhotoOverlay" style="display:none"><img id="scanPhotoOverlayImg" alt="မူရင်း"><button type="button" id="scanPhotoOverlayClose">✕ ပိတ်မည်</button></div>
     <div class="boardbar"><span>Last: <b id="lastTotal">0</b></span><span><b id="boardCount">0</b> ကွက် · Total <b id="boardTotal">0</b></span></div>
     <div class="prev" id="preview" style="display:none"></div>
     <div class="bad" id="badbox" style="display:none"></div>
@@ -168,7 +170,7 @@
   <!-- ဆက်တင် -->
   <section class="sec" id="sec-settings">
     <div class="backrow"><span class="back" data-go="home">&larr;</span><h2>ဆက်တင်</h2></div>
-    <div class="setrow"><span>App Version</span><b>Offline v2.31</b></div>
+    <div class="setrow"><span>App Version</span><b>Offline v2.32</b></div>
     <div class="setrow"><span>ပွဲစဉ်</span><button class="danger" id="closeToggle">ပွဲစဉ် ပိတ်မည်</button></div>
     <div class="setrow"><span>App Reset</span><button class="danger" id="resetBtn">အကုန် ရှင်း</button></div>
   </section>
@@ -296,7 +298,7 @@
 <div id="printArea" aria-hidden="true"></div>
 <!-- All static elements must stay ABOVE these scripts: app.js wires buttons at load time, so anything below never gets listeners (lineMenu buttons were dead, Oct 25). -->
 <script src="parser3d.js?v=42"></script>
-<script src="app.js?v=50"></script>
+<script src="app.js?v=51"></script>
 <div id="gate" class="gate" style="display:none"></div>
 <script src="gate.js"></script>
 
