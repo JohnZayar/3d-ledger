@@ -1,4 +1,16 @@
 /* 3D formula parser — implements ONLY the confirmed canon (Pho, Oct 22, 2026).
+ * Parser v35 (Pho, Dec 14): separator rewrite — between numbers any
+ * of , . ~ _ / * ' " - • ` ´ ; between number and amount space = - /
+ * ( ) { } [ ] any. New here: ' " • ` ´ between numbers, [ ] amount
+ * brackets (straight + split), stray ) } ] amount separator.
+ * Display stays verbatim; only the parse copy is normalized.
+ * Parser v34 (Pho, Dec 14): hyphen amount writing — slips write
+ * '352-11000' (number-amount, already parsed) and '436-500r200'
+ * (straight 500 + reverse 200, 6 numbers / 1,500). The single-number
+ * hyphen split is new: before, '436-500r200' misread as listperm over
+ * 436+500 @200 (9 / 1,800). Exactly ONE hyphen only — hyphen lists
+ * keep their canon ('790-321-657-700' red, '377-213-684-500r100'
+ * listperm). '957 500' space form already parsed, re-verified.
  * Parser v33 (Pho, Dec 14): amount tail after a separator — a 4+-digit
  * amount after a separator is the amount, split tail included
  * ('377.213.684.3000r1000' = 15, 21,000; dot+space split likewise
@@ -155,6 +167,11 @@
     var s = normalizeDigits(raw);
     // Stray-character tolerance (Pho, Nov 1): see header v29.
     s = s.replace(/_/g, ' ').replace(/\.=/g, '=').replace(/=\./g, '=');
+    // Separator rewrite (Pho, Dec 14, v35): ' " • ` ´ between numbers
+    // read as ','; [ ] amount brackets read as ( ); a stray ) } ]
+    // between one number and its amount reads as '='.
+    s = s.replace(/['"•`´]/g, ',').replace(/\[/g, '(').replace(/\]/g, ')');
+    s = s.replace(/^(\d{3})[)}](\d)/, '$1=$2');
 
     // Exclusion (Pho, Oct 25): a trailing {-...} group removes its
     // numbers from the expansion (applied after the body parses, so
@@ -283,7 +300,15 @@
     // v31 also tolerates a stray '/' or '.' between the number and the
     // amount ('414/ 10000r1000', '670 .10000r2000').
     m = s.match(/^(\d{3})[\s\/\.]*=\s*(\d+)\s*(?:\u1000\u103b\u1014\u103a\u1021\u102c|\u1000\u103b\u1014\u103a|R|r|\u1021\u102c)\s*(\d+)$/) ||
-        s.match(/^(\d{3})[\s\/\.]+(\d+)\s*(?:\u1000\u103b\u1014\u103a\u1021\u102c|\u1000\u103b\u1014\u103a|R|r|\u1021\u102c)\s*(\d+)$/);
+        s.match(/^(\d{3})[\s\/\.]+(\d+)\s*(?:\u1000\u103b\u1014\u103a\u1021\u102c|\u1000\u103b\u1014\u103a|R|r|\u1021\u102c)\s*(\d+)$/) ||
+        // v34 (Pho, Dec 14): hyphen split writing '436-500r200' — one
+        // number, hyphen, straight amount, reverse marker + amount.
+        // Exactly one hyphen, and both amounts must be multiples of 50 (Pho:
+        // 150/250/350/450 can be money, 110/120/130/160 never —
+        // number vs money
+        // guard); hyphen LISTS keep their canon below
+        // ('790-321-657-700' red; multi-number 3-digit tail listperm).
+        s.match(/^(\d{3})\s*-\s*(\d*(?:00|50))\s*(?:\u1000\u103b\u1014\u103a\u1021\u102c|\u1000\u103b\u1014\u103a|R|r|\u1021\u102c)\s*(\d*(?:00|50))$/);
     if (m) {
       var dA5 = parseInt(m[2], 10), rA5 = parseInt(m[3], 10);
       if (!(dA5 > 0) || !(rA5 > 0)) return invalid(raw);
@@ -295,6 +320,43 @@
       var rr5 = finishItems(it5, raw, 'split');
       rr5.head = 1;
       return rr5;
+    }
+
+    // Triple-string set (Pho, Dec 14, v35): quick keyboard
+    // '123654789 1000' = 123,654,789 @1000 (digit string split in
+    // threes); '=amount' same, 'r amount' = perms of each triple.
+    m = s.match(/^(\d{6,})\s*=\s*(\d+)$/) || s.match(/^(\d{6,})\s+(\d+)$/);
+    if (m && m[1].length % 3 === 0) {
+      var tNums = m[1].match(/\d{3}/g), tAmt2 = parseInt(m[2], 10);
+      if (tAmt2 > 0) return finish(tNums, tAmt2, raw, 'list');
+    }
+    m = s.match(/^(\d{6,})\s*(?:R|r|\u1021\u102c)\s*(\d+)$/);
+    if (m && m[1].length % 3 === 0) {
+      var trNums = m[1].match(/\d{3}/g), trAmt = parseInt(m[2], 10);
+      if (trAmt > 0) {
+        var seenT = {}, allT = [];
+        trNums.forEach(function (n) {
+          perms3(n[0], n[1], n[2]).forEach(function (pn) {
+            if (!seenT[pn]) { seenT[pn] = 1; allT.push(pn); }
+          });
+        });
+        return finish(allT, trAmt, raw, 'listperm');
+      }
+    }
+
+    // Jammed amount tail (Pho, Dec 14, v35): '456.789.0961000' —
+    // 1000/1500/2000/1200 (any 4+-digit multiple of 50) jammed onto
+    // the last number is direct money. Before, the subjects branch
+    // stole digits and gave a green-but-wrong huge total. A writer
+    // separator mark ('456.789.096..550') already parsed via the
+    // ellipsis tail. Single jammed '4561000' likewise.
+    m = s.match(/^(\d{3}(?:[.,~\-:*/ ]+\d{3})+)(\d{4,})$/) ||
+        s.match(/^(\d{3})(\d{4,6})$/);
+    if (m && parseInt(m[2], 10) % 50 === 0) {
+      var jNums = m[1].split(/[.,~\-:*/ ]+/).filter(function (x) { return !!x; });
+      var jAmt = parseInt(m[2], 10);
+      if (jAmt > 0 && jNums.every(function (x) { return /^\d{3}$/.test(x); }))
+        return finish(jNums, jAmt, raw, jNums.length === 1 ? 'single' : 'list');
     }
 
     // Space-separated subjects (Pho Oct 22): "567 765 15000k1000"-family.
@@ -559,6 +621,10 @@
         // v33: bare 4+-digit straight amount after a separator
         // ('377.213.684.3000' = the three @3000); 3-digit stays a member.
         if (/^\d{4,}$/.test(tailRest)) { rest = tailRest; break; }
+        // v35 (Pho, Dec 14): '213.456-50' — 50 is money (multiple of
+        // 50, and 2 digits can never be a 3-digit member). A 3-digit
+        // tail stays a member, so '790-321-657-700' stays red.
+        if (tailRest === '50') { rest = tailRest; break; }
         continue;
       }
       rest = s.slice(savePos);
