@@ -674,23 +674,103 @@
   on('scanPhotoBtn', 'click', function () { hideScanChoice(); var sf = document.getElementById('scanFile'); if (sf) sf.click(); });
   on('scanChoiceClose', 'click', hideScanChoice);
 
-  function scanCompress(file) {
-    return new Promise(function (resolve, reject) {
-      var url = URL.createObjectURL(file);
-      var img = new Image();
-      img.onload = function () {
+  // Low-memory compress (Dec 14): scaled decode FIRST so a full-size
+  // camera photo is never held in RAM (that crashed low-memory phones).
+  // Chain: createImageBitmap resizeWidth 1280 -> plain bitmap -> Image.
+  // Canvas max 1280, JPEG q0.8 via toBlob. On ANY failure reject
+  // 'scan-too-large' — the original full file is NEVER sent as fallback.
+  function scanShrinkBlob(file) {
+    function canvasBlob(src, sw, sh, release) {
+      return new Promise(function (resolve, reject) {
+        var cv = null, released = false;
+        function rel() { if (!released) { released = true; if (release) release(); } }
+        function fail() {
+          rel();
+          if (cv) { cv.width = cv.height = 0; cv = null; }
+          reject(new Error('scan-too-large'));
+        }
         try {
-          var scale = Math.min(1, 1600 / Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height));
-          var w = Math.max(1, Math.round((img.naturalWidth || img.width) * scale));
-          var h = Math.max(1, Math.round((img.naturalHeight || img.height) * scale));
-          var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-          cv.getContext('2d').drawImage(img, 0, 0, w, h);
-          URL.revokeObjectURL(url);
-          resolve(cv.toDataURL('image/jpeg', 0.85).split(',')[1]);
-        } catch (e) { URL.revokeObjectURL(url); reject(e); }
-      };
-      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('image')); };
-      img.src = url;
+          var sc = Math.min(1, 1280 / Math.max(sw, sh));
+          cv = document.createElement('canvas');
+          cv.width = Math.max(1, Math.round(sw * sc));
+          cv.height = Math.max(1, Math.round(sh * sc));
+          cv.getContext('2d').drawImage(src, 0, 0, cv.width, cv.height);
+        } catch (e) { fail(); return; }
+        rel(); // decoded source freed before encode
+        if (cv.toBlob) {
+          try {
+            cv.toBlob(function (b) {
+              if (cv) { cv.width = cv.height = 0; cv = null; }
+              if (b) resolve(b); else reject(new Error('scan-too-large'));
+            }, 'image/jpeg', 0.8);
+          } catch (e) { fail(); }
+        } else if (cv.toDataURL) {
+          // Compressed-canvas fallback only (never the original file).
+          var data = null;
+          try { data = cv.toDataURL('image/jpeg', 0.8); } catch (e) { fail(); return; }
+          cv.width = cv.height = 0; cv = null;
+          try {
+            var bin = atob(String(data).split(',')[1] || '');
+            var bytes = new Uint8Array(bin.length);
+            for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            resolve(new Blob([bytes], { type: 'image/jpeg' }));
+          } catch (e) { reject(new Error('scan-too-large')); }
+        } else fail();
+      });
+    }
+    function drawBmp(bmp) {
+      return canvasBlob(bmp, bmp.width, bmp.height, function () {
+        if (bmp.close) { try { bmp.close(); } catch (e) {} }
+      });
+    }
+    function viaImage() {
+      return new Promise(function (resolve, reject) {
+        var url = null, img = new Image(), settled = false, timer = null;
+        function cleanup() {
+          if (timer) { clearTimeout(timer); timer = null; }
+          try { img.src = ''; } catch (e) {}
+          if (url) { try { URL.revokeObjectURL(url); } catch (e) {} url = null; }
+        }
+        function fail() {
+          if (settled) return; settled = true; cleanup();
+          reject(new Error('scan-too-large'));
+        }
+        img.onload = function () {
+          if (settled) return; settled = true;
+          if (timer) { clearTimeout(timer); timer = null; }
+          canvasBlob(img, img.naturalWidth || img.width,
+            img.naturalHeight || img.height, cleanup).then(resolve, reject);
+        };
+        img.onerror = fail;
+        timer = setTimeout(fail, 15000);
+        try { url = URL.createObjectURL(file); } catch (e) { fail(); return; }
+        img.src = url;
+      });
+    }
+    if (typeof createImageBitmap === 'function') {
+      // Fallbacks run only on DECODE failure; a canvas/encode failure
+      // rejects straight away (retrying bigger would use MORE memory).
+      return createImageBitmap(file, { resizeWidth: 1280, resizeQuality: 'medium' })
+        .then(drawBmp, function () {
+          return createImageBitmap(file).then(drawBmp, viaImage);
+        });
+    }
+    return viaImage();
+  }
+  function scanCompress(file) {
+    // toBlob + FileReader preferred; rejects 'scan-too-large' on any
+    // failure — the original full file is NEVER base64'd as fallback.
+    return scanShrinkBlob(file).then(function (blob) {
+      return new Promise(function (resolve, reject) {
+        var fr = new FileReader();
+        fr.onload = function () {
+          var s = String(fr.result || '');
+          var i = s.indexOf(',');
+          resolve(i >= 0 ? s.slice(i + 1) : s);
+        };
+        fr.onerror = function () { reject(new Error('scan-too-large')); };
+        fr.readAsDataURL(blob);
+      });
     });
   }
   function scanNum(v) {
@@ -751,7 +831,9 @@
       });
     }).then(function (data) { return scanApplyResult(data); })
     .catch(function (e) {
-      scanSay(scanOffline() ? OFFLINE_MSG : '❌ Scan မရပါ — internet စစ်ပြီး ပြန်ကြိုးစားပါ');
+      scanSay((e && e.message === 'scan-too-large')
+        ? '❌ ပုံကြီးလွန်းတယ် — Photo ကနေ ရွေးပါ'
+        : scanOffline() ? OFFLINE_MSG : '❌ Scan မရပါ — internet စစ်ပြီး ပြန်ကြိုးစားပါ');
       return false;
     });
   }
