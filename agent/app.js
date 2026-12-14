@@ -632,40 +632,93 @@
   bindRowDelete($('badbox'));
 
   /* ---------- photo scan intake (Scan UI, Dec 14) ----------
-     📷 Scan -> camera/gallery -> compress max 1600px JPEG -> POST
+     📷 Scan -> camera/gallery -> compress max 1280px JPEG (low-memory scaled decode) -> POST
      {image_b64, app:'3d'} to the scan endpoint -> returned lines are
      APPENDED to the board as an editable draft + written-total
      cross-check. Nothing is ever auto-saved: the user checks/edits
      every line, then taps သိမ်းမည် himself. */
+  // Low-memory compress (Dec 14): scaled decode FIRST so a full-size
+  // camera photo is never held in RAM (that crashed low-memory phones).
+  // Chain: createImageBitmap resizeWidth 1280 -> plain bitmap -> Image.
+  // Canvas max 1280, JPEG q0.8 via toBlob. On ANY failure reject
+  // 'scan-too-large' — the original full file is NEVER sent as fallback.
   function shrinkImage(file) {
-    return new Promise(function (resolve) {
-      var done = false;
-      function fin(b) { if (!done) { done = true; resolve(b || file); } }
-      function shrinkOnce(src, max, qual, cb) {
-        var url, img = new Image(), ok = false;
-        function fin2(b) { if (!ok) { ok = true; cb(b); } }
-        try { url = URL.createObjectURL(src); } catch (e) { return cb(null); }
-        img.onload = function () {
+    function canvasBlob(src, sw, sh, release) {
+      return new Promise(function (resolve, reject) {
+        var cv = null, released = false;
+        function rel() { if (!released) { released = true; if (release) release(); } }
+        function fail() {
+          rel();
+          if (cv) { cv.width = cv.height = 0; cv = null; }
+          reject(new Error('scan-too-large'));
+        }
+        try {
+          var sc = Math.min(1, 1280 / Math.max(sw, sh));
+          cv = document.createElement('canvas');
+          cv.width = Math.max(1, Math.round(sw * sc));
+          cv.height = Math.max(1, Math.round(sh * sc));
+          cv.getContext('2d').drawImage(src, 0, 0, cv.width, cv.height);
+        } catch (e) { fail(); return; }
+        rel(); // decoded source freed before encode
+        if (cv.toBlob) {
           try {
-            var w = img.width, hgt = img.height;
-            var sc = Math.min(1, max / Math.max(w, hgt));
-            var cv = document.createElement('canvas');
-            cv.width = Math.round(w * sc); cv.height = Math.round(hgt * sc);
-            cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-            if (cv.toBlob) cv.toBlob(function (b) { fin2(b); }, 'image/jpeg', qual);
-            else fin2(null);
-          } catch (e) { fin2(null); }
-        };
-        img.onerror = function () { fin2(null); };
-        setTimeout(function () { fin2(null); }, 4000);
-        img.src = url;
-      }
-      shrinkOnce(file, 1600, 0.85, function (b1) {
-        if (b1 && b1.size <= 900 * 1024) return fin(b1);
-        // Still oversize: shrink harder, never send a huge image.
-        shrinkOnce(b1 || file, 1200, 0.7, function (b2) { fin(b2 || b1); });
+            cv.toBlob(function (b) {
+              if (cv) { cv.width = cv.height = 0; cv = null; }
+              if (b) resolve(b); else reject(new Error('scan-too-large'));
+            }, 'image/jpeg', 0.8);
+          } catch (e) { fail(); }
+        } else if (cv.toDataURL) {
+          // Compressed-canvas fallback only (never the original file).
+          var data = null;
+          try { data = cv.toDataURL('image/jpeg', 0.8); } catch (e) { fail(); return; }
+          cv.width = cv.height = 0; cv = null;
+          try {
+            var bin = atob(String(data).split(',')[1] || '');
+            var bytes = new Uint8Array(bin.length);
+            for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            resolve(new Blob([bytes], { type: 'image/jpeg' }));
+          } catch (e) { reject(new Error('scan-too-large')); }
+        } else fail();
       });
-    });
+    }
+    function drawBmp(bmp) {
+      return canvasBlob(bmp, bmp.width, bmp.height, function () {
+        if (bmp.close) { try { bmp.close(); } catch (e) {} }
+      });
+    }
+    function viaImage() {
+      return new Promise(function (resolve, reject) {
+        var url = null, img = new Image(), settled = false, timer = null;
+        function cleanup() {
+          if (timer) { clearTimeout(timer); timer = null; }
+          try { img.src = ''; } catch (e) {}
+          if (url) { try { URL.revokeObjectURL(url); } catch (e) {} url = null; }
+        }
+        function fail() {
+          if (settled) return; settled = true; cleanup();
+          reject(new Error('scan-too-large'));
+        }
+        img.onload = function () {
+          if (settled) return; settled = true;
+          if (timer) { clearTimeout(timer); timer = null; }
+          canvasBlob(img, img.naturalWidth || img.width,
+            img.naturalHeight || img.height, cleanup).then(resolve, reject);
+        };
+        img.onerror = fail;
+        timer = setTimeout(fail, 15000);
+        try { url = URL.createObjectURL(file); } catch (e) { fail(); return; }
+        img.src = url;
+      });
+    }
+    if (typeof createImageBitmap === 'function') {
+      // Fallbacks run only on DECODE failure; a canvas/encode failure
+      // rejects straight away (retrying bigger would use MORE memory).
+      return createImageBitmap(file, { resizeWidth: 1280, resizeQuality: 'medium' })
+        .then(drawBmp, function () {
+          return createImageBitmap(file).then(drawBmp, viaImage);
+        });
+    }
+    return viaImage();
   }
 
   function blobToB64(blob) {
@@ -780,9 +833,11 @@
       applyScanResult(d);
       done();
     }).catch(function (e) {
-      $('entryStatus').textContent = (e && e.message === 'scan-service')
-        ? 'စကန် service မအား — ခဏနေ ပြန်ကြိုးစားပါ'
-        : 'စကန် မရ — internet စစ်ပြီး ပြန်ကြိုးစားပါ';
+      $('entryStatus').textContent = (e && e.message === 'scan-too-large')
+        ? '❌ ပုံကြီးလွန်းတယ် — Photo ကနေ ရွေးပါ'
+        : (e && e.message === 'scan-service')
+          ? 'စကန် service မအား — ခဏနေ ပြန်ကြိုးစားပါ'
+          : 'စကန် မရ — internet စစ်ပြီး ပြန်ကြိုးစားပါ';
       done();
     });
   }
