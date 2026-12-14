@@ -215,6 +215,7 @@
 
   /* ---------- navigation ---------- */
   function go(secName) {
+    if (secName !== 'entry') clearScanPhoto();
     document.querySelectorAll('.sec').forEach(function (el) { el.classList.remove('on'); });
     var sec = $('sec-' + secName);
     if (sec) sec.classList.add('on');
@@ -567,7 +568,117 @@
 
   /* Dec 12 (Pho): စကန် -> အကုန်ဖျက်; double-tap board = phone keyboard
      (single tap keeps inputmode=none, blur restores it). */
+
+  /* scan-original-photo:start */
+  /* ---------- Scan original photo, RIGHT side (Dec 14) ----------
+     After a successful scan the entry board splits: textarea left
+     (~55%), the scanned slip photo right tall (~45%, object-fit
+     contain) so lines can be checked against the original side by
+     side. Tap the photo = full-screen enlarge; tap overlay/✕ closes
+     the enlarge only; pane ✕ removes the photo. Save success,
+     leaving the entry board (go to another section) and အကုန်ဖျက်
+     all clear the photo and restore the full-width board.
+     The photo shown is the SAME max-1280 JPEG blob that was sent to
+     /scan — never a fresh full-size decode of the camera file, so
+     the low-memory fix is not undone. */
+  var scanPhotoObjUrl = null;
+  function ensureScanPhotoEls() {
+    var board = $('board');
+    if (!board) return null;
+    var cmp = $('scanCompare');
+    if (!cmp) {
+      var st = document.createElement('style');
+      st.textContent = '#scanCompare{display:flex;gap:8px;align-items:stretch}#scanCompare #board{flex:1 1 auto;min-width:0;width:100%;box-sizing:border-box}#scanCompare.has-photo #board{flex:0 0 calc(55% - 4px);width:calc(55% - 4px)}#scanPhotoPane{flex:0 0 calc(45% - 4px);width:calc(45% - 4px);position:relative;min-height:44vh}#scanPhotoPane img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#0d0d0d;border:1px solid #444;border-radius:10px;box-sizing:border-box}#scanPhotoHint{position:absolute;left:0;right:0;bottom:0;padding:4px 6px;font-size:12px;text-align:center;color:#ffd94a;background:rgba(0,0,0,.55);border-radius:0 0 10px 10px;pointer-events:none}#scanPhotoClose{position:absolute;top:4px;right:4px;width:30px;height:30px;border:0;border-radius:15px;background:rgba(0,0,0,.65);color:#fff;font-size:15px;line-height:1;z-index:2}#scanPhotoOverlay{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.94);display:none}#scanPhotoOverlay img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}#scanPhotoOverlayClose{position:absolute;top:14px;right:14px;padding:10px 16px;border:0;border-radius:20px;background:#c9a227;color:#111;font-size:15px;font-weight:700;z-index:2}';
+      board.parentNode.insertBefore(st, board);
+      cmp = document.createElement('div');
+      cmp.id = 'scanCompare';
+      board.parentNode.insertBefore(cmp, board);
+      cmp.appendChild(board);
+    }
+    if (!$('scanPhotoPane')) {
+      var pane = document.createElement('div');
+      pane.id = 'scanPhotoPane';
+      pane.style.display = 'none';
+      pane.innerHTML = '<img id="scanPhotoImg" alt="မူရင်း">' +
+        '<button type="button" id="scanPhotoClose" aria-label="ပုံပိတ်">✕</button>' +
+        '<div id="scanPhotoHint">မူရင်း · နှိပ်၍ ကြီး</div>';
+      cmp.appendChild(pane);
+    }
+    if (!$('scanPhotoOverlay')) {
+      var ov = document.createElement('div');
+      ov.id = 'scanPhotoOverlay';
+      ov.style.display = 'none';
+      ov.innerHTML = '<img id="scanPhotoOverlayImg" alt="မူရင်း">' +
+        '<button type="button" id="scanPhotoOverlayClose">✕ ပိတ်မည်</button>';
+      cmp.parentNode.insertBefore(ov, cmp.nextSibling);
+    }
+    return cmp;
+  }
+  function clearScanPhoto() {
+    if (scanPhotoObjUrl) {
+      try { URL.revokeObjectURL(scanPhotoObjUrl); } catch (e) {}
+      scanPhotoObjUrl = null;
+    }
+    var img = $('scanPhotoImg'); if (img) img.removeAttribute('src');
+    var oimg = $('scanPhotoOverlayImg'); if (oimg) oimg.removeAttribute('src');
+    var ov = $('scanPhotoOverlay'); if (ov) ov.style.display = 'none';
+    var pane = $('scanPhotoPane'); if (pane) pane.style.display = 'none';
+    var cmp = $('scanCompare'); if (cmp) cmp.classList.remove('has-photo');
+  }
+  function showScanPhoto(src) {
+    if (!src) return false;
+    var cmp = ensureScanPhotoEls();
+    var img = $('scanPhotoImg'), pane = $('scanPhotoPane');
+    if (!cmp || !img || !pane) return false;
+    function apply(url, isObjUrl) {
+      if (scanPhotoObjUrl && scanPhotoObjUrl !== url) {
+        try { URL.revokeObjectURL(scanPhotoObjUrl); } catch (e) {}
+      }
+      scanPhotoObjUrl = isObjUrl ? url : null;
+      img.src = url;
+      pane.style.display = 'block';
+      cmp.classList.add('has-photo');
+    }
+    if (typeof src === 'string') { apply(src, false); return true; }
+    try {
+      apply(URL.createObjectURL(src), true);
+      return true;
+    } catch (e) {
+      // No blob URLs (old WebView): data-URL of the already-shrunk
+      // 1280 JPEG only — still never the original full file.
+      try {
+        var fr = new FileReader();
+        fr.onload = function () { apply(String(fr.result || ''), false); };
+        fr.readAsDataURL(src);
+        return true;
+      } catch (e2) { return false; }
+    }
+  }
+  ensureScanPhotoEls();
+  on('scanPhotoPane', 'click', function (e) {
+    if (e && e.target && e.target.id === 'scanPhotoClose') return;
+    var img = $('scanPhotoImg'), ov = $('scanPhotoOverlay'), oimg = $('scanPhotoOverlayImg');
+    if (!img || !ov || !oimg || !img.getAttribute('src')) return;
+    oimg.src = img.src;
+    ov.style.display = 'block';
+  });
+  on('scanPhotoClose', 'click', function (e) {
+    if (e && e.stopPropagation) e.stopPropagation();
+    clearScanPhoto();
+  });
+  on('scanPhotoOverlay', 'click', function () {
+    var ov = $('scanPhotoOverlay'); if (ov) ov.style.display = 'none';
+  });
+  on('scanPhotoOverlayClose', 'click', function (e) {
+    if (e && e.stopPropagation) e.stopPropagation();
+    var ov = $('scanPhotoOverlay'); if (ov) ov.style.display = 'none';
+  });
+  window.scanShowPhoto = showScanPhoto; // harness + console
+  window.scanClearPhoto = clearScanPhoto;
+  /* scan-original-photo:end */
+
   on('clearBtn', 'click', function () {
+    clearScanPhoto();
     $('board').value = '';
     parseBoard();
     $('entryStatus').textContent = '';
@@ -775,7 +886,7 @@
     return null;
   }
 
-  function applyScanResult(d) {
+  function applyScanResult(d, photoBlob) {
     var lines = (d && Array.isArray(d.lines) ? d.lines : [])
       .map(function (x) { return String(x == null ? '' : x).trim(); })
       .filter(function (x) { return !!x; });
@@ -804,6 +915,7 @@
     var sc = $('scanCheck');
     if (sc) { sc.textContent = msg; sc.style.display = 'block'; }
     $('entryStatus').textContent = '⚠️ မူရင်းနဲ့စစ်ပြီးမှ Save ပါ။ ';
+    if (photoBlob) showScanPhoto(photoBlob);
     return true;
   }
   window.scanApplyResult = applyScanResult; // harness + console
@@ -829,8 +941,9 @@
     var sb = $('scanBtn'); if (sb) sb.disabled = true;
     $('entryStatus').textContent = 'စကန် ဖတ်နေတယ်…';
     function done() { scanBusy = false; var b2 = $('scanBtn'); if (b2) b2.disabled = false; }
-    shrinkImage(f).then(scanImage).then(function (d) {
-      applyScanResult(d);
+    var photoBlob = null;
+    shrinkImage(f).then(function (b) { photoBlob = b; return scanImage(b); }).then(function (d) {
+      applyScanResult(d, photoBlob);
       done();
     }).catch(function (e) {
       $('entryStatus').textContent = (e && e.message === 'scan-too-large')
@@ -977,6 +1090,7 @@
     var leftover = lastParse.filter(function (r) { return !r.ok && r.formula; })
       .map(function (r) { return r.formula; }).join('\n');
     $('board').value = leftover;
+    clearScanPhoto();
     parseBoard();
     save(); render();
     /* Sync-fix Nov 2: push-on-save — try to push immediately after
