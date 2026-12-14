@@ -954,20 +954,18 @@
     if (!c) { var sf0 = $('scanFile'); if (sf0) sf0.click(); return; }
     c.style.display = (c.style.display === 'none' || !c.style.display) ? 'block' : 'none';
   });
-  on('scanCamBtn', 'click', function () { hideScanChoice(); var sf = $('scanCam'); if (sf) sf.click(); });
+  on('scanCamBtn', 'click', function () { hideScanChoice(); openScanCam(); });
   on('scanPhotoBtn', 'click', function () { hideScanChoice(); var sf = $('scanFile'); if (sf) sf.click(); });
   on('scanChoiceClose', 'click', hideScanChoice);
   var scanBusy = false;
-  function onScanPicked() {
-    var f = this.files && this.files[0];
-    this.value = '';
+  function startScan(f, preShrunk) {
     if (!f || scanBusy) return;
     scanBusy = true;
     var sb = $('scanBtn'); if (sb) sb.disabled = true;
     $('entryStatus').textContent = 'စကန် ဖတ်နေတယ်…';
     function done() { scanBusy = false; var b2 = $('scanBtn'); if (b2) b2.disabled = false; }
     var photoBlob = null;
-    shrinkImage(f).then(function (b) { photoBlob = b; return scanImage(b); }).then(function (d) {
+    (preShrunk ? Promise.resolve(f) : shrinkImage(f)).then(function (b) { photoBlob = b; return scanImage(b); }).then(function (d) {
       applyScanResult(d, photoBlob);
       done();
     }).catch(function (e) {
@@ -979,6 +977,91 @@
       done();
     });
   }
+  function onScanPicked() {
+    var f = this.files && this.files[0];
+    this.value = '';
+    startScan(f, false);
+  }
+  /* scan-incamera:start */
+  /* ---------- in-page camera (Dec 14) ----------
+     capture="environment" intent -> MIUI kills low-memory Chrome and
+     the photo is lost. 📷 ကင်မရာ now opens getUserMedia in-page;
+     ရိုက်မည် captures the frame to canvas max 1280 JPEG q0.8 and
+     hands it to the existing scan flow. Tracks stop on close/capture.
+     getUserMedia unavailable/denied -> fallback to the existing
+     capture input. Skew-safe: stale HTML has no modal, every wire
+     goes through on() and every element is null-checked. */
+  var scanCamStream = null, scanCamOpening = false;
+  function scanCamFallback() { var sf = $('scanCam'); if (sf) sf.click(); }
+  function stopScanCam() {
+    if (scanCamStream) {
+      try {
+        scanCamStream.getTracks().forEach(function (t) {
+          try { t.stop(); } catch (e) {}
+        });
+      } catch (e) {}
+      scanCamStream = null;
+    }
+    var v = $('scanCamVideo');
+    if (v) { try { v.pause(); } catch (e) {} v.srcObject = null; }
+    var m = $('scanCamModal'); if (m) m.style.display = 'none';
+  }
+  function openScanCam() {
+    if (scanBusy) return;
+    if (scanCamStream || scanCamOpening) return;
+    var modal = $('scanCamModal'), video = $('scanCamVideo');
+    if (!modal || !video || !navigator.mediaDevices ||
+        !navigator.mediaDevices.getUserMedia) { scanCamFallback(); return; }
+    scanCamOpening = true;
+    navigator.mediaDevices.getUserMedia(
+      { video: { facingMode: 'environment' }, audio: false }
+    ).then(function (stream) {
+      scanCamOpening = false;
+      scanCamStream = stream;
+      video.srcObject = stream;
+      modal.style.display = 'flex';
+      var p = video.play && video.play();
+      if (p && p.catch) p.catch(function () {});
+    }).catch(function () {
+      scanCamOpening = false;
+      stopScanCam();
+      scanCamFallback();
+    });
+  }
+  function shootScanCam() {
+    var video = $('scanCamVideo');
+    if (!video || !scanCamStream) return;
+    var vw = video.videoWidth || 0, vh = video.videoHeight || 0;
+    if (!vw || !vh) return; // frame not ready yet, keep modal open
+    var sc = Math.min(1, 1280 / Math.max(vw, vh));
+    var cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(vw * sc));
+    cv.height = Math.max(1, Math.round(vh * sc));
+    try { cv.getContext('2d').drawImage(video, 0, 0, cv.width, cv.height); }
+    catch (e) { cv.width = cv.height = 0; stopScanCam(); scanCamFallback(); return; }
+    stopScanCam(); // camera off before encode + scan
+    function deliver(b) {
+      cv.width = cv.height = 0;
+      if (b) startScan(b, true); else scanCamFallback();
+    }
+    if (cv.toBlob) {
+      try { cv.toBlob(deliver, 'image/jpeg', 0.8); }
+      catch (e) { deliver(null); }
+    } else if (cv.toDataURL) {
+      try {
+        var bin = atob(String(cv.toDataURL('image/jpeg', 0.8)).split(',')[1] || '');
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        deliver(new Blob([bytes], { type: 'image/jpeg' }));
+      } catch (e) { deliver(null); }
+    } else deliver(null);
+  }
+  on('scanCamShoot', 'click', shootScanCam);
+  on('scanCamClose', 'click', stopScanCam);
+  window.scanCamOpen = openScanCam; // harness + console
+  window.scanCamStop = stopScanCam;
+  window.scanCamShoot = shootScanCam;
+  /* scan-incamera:end */
   on('scanFile', 'change', onScanPicked);
   on('scanCam', 'change', onScanPicked);
 
