@@ -571,6 +571,7 @@
     $('board').value = '';
     parseBoard();
     $('entryStatus').textContent = '';
+    var sc = $('scanCheck'); if (sc) { sc.textContent = ''; sc.style.display = 'none'; }
   });
   (function () {
     var ta = $('board'), lastTap = 0, kbArmed = false;
@@ -630,52 +631,12 @@
   bindRowDelete($('preview'));
   bindRowDelete($('badbox'));
 
-  /* ---------- photo scan intake (ported from Master, Pho Nov 1) ----------
-     Pick a photo -> cloud OCR (ocr.space engine 3, handwriting) ->
-     cleaned DRAFT lines appended to the board. Nothing is saved by the
-     scan: the agent checks every line on the board, then presses Save.
-     Cleanup never invents an amount: bare numbers are grouped into one
-     list line WITHOUT a price; totals/symbol-only lines are dropped. */
-  function scanCleanup(text) {
-    var out = [], bareRun = [];
-    function flushBare() {
-      if (bareRun.length) { out.push(bareRun.join(',')); bareRun = []; }
-    }
-    String(text || '').split(/\r?\n/).forEach(function (ln) {
-      var t = ln.trim();
-      if (!/[0-9\u1040-\u1049]/.test(t)) return; // no digits: drop
-      // Strip a leading Latin name word (not a lone R/r marker).
-      var lead = t.match(/^[A-Za-z]+(?=\s)/);
-      if (lead && lead[0] !== 'R' && lead[0] !== 'r') t = t.slice(lead[0].length).trim();
-      // Strip a trailing lone R/r (noise; a real split has an amount after R).
-      t = t.replace(/\s+[Rr]$/, '');
-      // Keep only digits, Burmese, and the parser's own separators/markers.
-      var norm = t.replace(/[^0-9\u1000-\u109F=.,\/\-Rr@(){}~:* ]/g, '').replace(/\s+/g, ' ').trim();
-      if (!norm) return;
-      // 3 digits with trailing dot/dash: bare number, as before.
-      var tb = norm.match(/^([0-9\u1040-\u1049]{3})[-.]$/);
-      if (tb) { bareRun.push(tb[1]); return; }
-      // Digits (and spaces) only: one group -> bare (3) or total (drop);
-      // several groups -> a spaced single/list: emit, parser decides.
-      if (/^[0-9\u1040-\u1049\s]+$/.test(norm)) {
-        var parts = norm.split(' ');
-        if (parts.length === 1) {
-          if (parts[0].length === 3) { bareRun.push(parts[0]); return; }
-          return;
-        }
-      } else {
-        // Single number + dash + amount: dash was the old scan's '='.
-        var dm = norm.match(/^([0-9\u1040-\u1049]{3})\s*-\s*([0-9\u1040-\u1049]{3,})$/);
-        if (dm) { flushBare(); out.push(dm[1] + '=' + dm[2]); return; }
-      }
-      flushBare();
-      out.push(norm); // parser decides green/red on the board
-    });
-    flushBare();
-    return out.length ? out.join('\n') + '\n' : '';
-  }
-  window.ScanClean = scanCleanup;
-
+  /* ---------- photo scan intake (Scan UI, Dec 14) ----------
+     📷 Scan -> camera/gallery -> compress max 1600px JPEG -> POST
+     {image_b64, app:'3d'} to the scan endpoint -> returned lines are
+     APPENDED to the board as an editable draft + written-total
+     cross-check. Nothing is ever auto-saved: the user checks/edits
+     every line, then taps သိမ်းမည် himself. */
   function shrinkImage(file) {
     return new Promise(function (resolve) {
       var done = false;
@@ -701,30 +662,102 @@
       }
       shrinkOnce(file, 1600, 0.85, function (b1) {
         if (b1 && b1.size <= 900 * 1024) return fin(b1);
-        // ocr.space free rejects >1MB: shrink harder, never send oversize.
+        // Still oversize: shrink harder, never send a huge image.
         shrinkOnce(b1 || file, 1200, 0.7, function (b2) { fin(b2 || b1); });
       });
     });
   }
 
-  function ocrImage(blob) {
-    var fd = new FormData();
-    fd.append('file', blob, 'scan.jpg');
-    fd.append('apikey', 'helloworld');
-    fd.append('OCREngine', '3');
-    fd.append('scale', 'true');
-    return fetch('https://api.ocr.space/parse/image', { method: 'POST', body: fd })
-      .then(function (res) {
-        return res.json().catch(function () { return null; }).then(function (d) {
-          if (!d || !d.ParsedResults || !d.ParsedResults.length || d.IsErroredOnProcessing) throw new Error('ocr-service');
-          return d.ParsedResults[0].ParsedText || '';
-        });
-      });
+  function blobToB64(blob) {
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onload = function () {
+        var s = String(fr.result || '');
+        var i = s.indexOf(',');
+        resolve(i >= 0 ? s.slice(i + 1) : s);
+      };
+      fr.onerror = function () { reject(new Error('scan-read')); };
+      fr.readAsDataURL(blob);
+    });
   }
 
-  // Scan chooser (Pho, Nov 1): like other scanners — pick Camera or Photo.
-  // Skew-safe: old HTML has no chooser div, so scanBtn falls back to the
-  // plain gallery input, exactly as before.
+  function scanImage(blob) {
+    return blobToB64(blob).then(function (b64) {
+      return fetch(window.SCAN_URL || 'https://bot.23ledger.com/scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image_b64: b64, app: '3d' })
+      });
+    }).then(function (res) {
+      return res.json().catch(function () { return null; }).then(function (d) {
+        if (!res.ok || !d || !Array.isArray(d.lines)) throw new Error('scan-service');
+        return d;
+      });
+    });
+  }
+
+  // Total of the scanned lines alone (board may already hold other
+  // lines), parsed with the same inheritance the board preview uses.
+  function scanLinesTotal(lines) {
+    var inh = null, total = 0, bad = 0;
+    lines.forEach(function (ln) {
+      if (!String(ln).trim()) { inh = null; return; }
+      var e = effectiveParse(ln, inh);
+      inh = e.inh;
+      if (e.r && e.r.ok) total += e.r.total; else bad++;
+    });
+    return { total: total, bad: bad };
+  }
+
+  function scanWrittenTotal(v) {
+    if (typeof v === 'number' && isFinite(v) && v > 0) return Math.round(v);
+    if (typeof v === 'string') {
+      var s = v.split('').map(function (c) {
+        var code = c.charCodeAt(0);
+        return (code >= 0x1040 && code <= 0x1049) ? String(code - 0x1040) : c;
+      }).join('').replace(/[^0-9]/g, '');
+      var n = parseInt(s, 10);
+      if (n > 0) return n;
+    }
+    return null;
+  }
+
+  function applyScanResult(d) {
+    var lines = (d && Array.isArray(d.lines) ? d.lines : [])
+      .map(function (x) { return String(x == null ? '' : x).trim(); })
+      .filter(function (x) { return !!x; });
+    if (!lines.length) {
+      $('entryStatus').textContent = 'စကန်က ဘာမှ မဖတ်ရ — ပုံကြည်အောင် ပြန်ရိုက်ပါ';
+      return false;
+    }
+    var b = $('board');
+    b.value = (b.value.trim() ? b.value.replace(/\n*$/, '\n') : '') + lines.join('\n') + '\n';
+    parseBoard();
+    var scanned = scanLinesTotal(lines);
+    var written = scanWrittenTotal(d.written_total);
+    var msg;
+    if (written == null) {
+      msg = 'စာရွက်စုစုပေါင်း မတွေ့ — စကန်လိုင်းစုစုပေါင်း ' + fmt(scanned.total) + ' · တိုက်စစ်ပါ';
+    } else if (written === scanned.total) {
+      msg = '✅ စာရွက်စုစုပေါင်း ' + fmt(written) + ' — စကန်လိုင်းစုစုပေါင်း ' + fmt(scanned.total) + ' ကိုက်တယ်';
+    } else {
+      msg = '⚠️ စာရွက်စုစုပေါင်း ' + fmt(written) + ' — စကန်လိုင်းစုစုပေါင်း ' + fmt(scanned.total) + ' မကိုက်ဘူး၊ တိုက်စစ်ပါ';
+    }
+    if (scanned.bad) msg += ' · ပုံစံမမှန် ' + scanned.bad + ' လိုင်း (အနီ)';
+    var unc = (d && Array.isArray(d.uncertain) ? d.uncertain : [])
+      .map(function (x) { return String(x == null ? '' : x).trim(); })
+      .filter(function (x) { return !!x; });
+    if (unc.length) msg += ' · မသေချာ: ' + unc.join(', ');
+    var sc = $('scanCheck');
+    if (sc) { sc.textContent = msg; sc.style.display = 'block'; }
+    $('entryStatus').textContent = '⚠️ မူရင်းနဲ့စစ်ပြီးမှ Save ပါ။ ';
+    return true;
+  }
+  window.scanApplyResult = applyScanResult; // harness + console
+
+  // Scan chooser: 📷 ကင်မရာ / 🖼 Photo. Skew-safe: old HTML has no
+  // chooser/inputs, so every wire goes through on() and null checks —
+  // stale cached HTML can never stop boot.
   function hideScanChoice() { var c = $('scanChoice'); if (c) c.style.display = 'none'; }
   on('scanBtn', 'click', function () {
     var c = $('scanChoice');
@@ -734,25 +767,23 @@
   on('scanCamBtn', 'click', function () { hideScanChoice(); var sf = $('scanCam'); if (sf) sf.click(); });
   on('scanPhotoBtn', 'click', function () { hideScanChoice(); var sf = $('scanFile'); if (sf) sf.click(); });
   on('scanChoiceClose', 'click', hideScanChoice);
+  var scanBusy = false;
   function onScanPicked() {
     var f = this.files && this.files[0];
     this.value = '';
-    if (!f) return;
-    $('entryStatus').textContent = 'စကန် ဖတ် နေ တယ်…';
-    shrinkImage(f).then(ocrImage).then(function (text) {
-      var draft = scanCleanup(text);
-      if (!draft) {
-        $('entryStatus').textContent = 'စကန် က ဘာ မှ မဖတ် ရ — ပုံ ကြည် အောင် ပြန် ရိုက် ပါ';
-        return;
-      }
-      var b = $('board');
-      b.value = (b.value.trim() ? b.value.replace(/\n*$/, '\n') : '') + draft;
-      parseBoard();
-      $('entryStatus').textContent = 'စကန် ပြီး — ဘုတ် မှာ တိုက် စစ် ပါ';
+    if (!f || scanBusy) return;
+    scanBusy = true;
+    var sb = $('scanBtn'); if (sb) sb.disabled = true;
+    $('entryStatus').textContent = 'စကန် ဖတ်နေတယ်…';
+    function done() { scanBusy = false; var b2 = $('scanBtn'); if (b2) b2.disabled = false; }
+    shrinkImage(f).then(scanImage).then(function (d) {
+      applyScanResult(d);
+      done();
     }).catch(function (e) {
-      $('entryStatus').textContent = (e && e.message === 'ocr-service')
-        ? 'စကန် service မအား — ခဏ နေ ပြန် ကြိုး စား ပါ'
-        : 'စကန် မရ — internet စစ် ပြီး ပြန် ကြိုး စား ပါ';
+      $('entryStatus').textContent = (e && e.message === 'scan-service')
+        ? 'စကန် service မအား — ခဏနေ ပြန်ကြိုးစားပါ'
+        : 'စကန် မရ — internet စစ်ပြီး ပြန်ကြိုးစားပါ';
+      done();
     });
   }
   on('scanFile', 'change', onScanPicked);
