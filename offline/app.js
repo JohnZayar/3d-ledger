@@ -781,9 +781,89 @@
     var open = c.style.display !== 'flex';
     c.style.display = open ? 'flex' : 'none';
   });
-  on('scanCamBtn', 'click', function () { hideScanChoice(); var sf = document.getElementById('scanCam'); if (sf) sf.click(); });
+  on('scanCamBtn', 'click', function () { hideScanChoice(); openScanCam(); });
   on('scanPhotoBtn', 'click', function () { hideScanChoice(); var sf = document.getElementById('scanFile'); if (sf) sf.click(); });
   on('scanChoiceClose', 'click', hideScanChoice);
+  /* scan-incamera:start */
+  /* ---------- in-page camera (Dec 14) ----------
+     capture="environment" intent -> MIUI kills low-memory Chrome and
+     the photo is lost. 📷 ကင်မရာ now opens getUserMedia in-page;
+     ရိုက်မည် captures the frame to canvas max 1280 JPEG q0.8 and
+     hands it to the existing scan flow. Tracks stop on close/capture.
+     getUserMedia unavailable/denied -> fallback to the existing
+     capture input. Skew-safe: stale HTML has no modal, every wire
+     goes through on() and every element is null-checked. */
+  var scanCamStream = null, scanCamOpening = false;
+  function scanCamFallback() { var sf = $('scanCam'); if (sf) sf.click(); }
+  function stopScanCam() {
+    if (scanCamStream) {
+      try {
+        scanCamStream.getTracks().forEach(function (t) {
+          try { t.stop(); } catch (e) {}
+        });
+      } catch (e) {}
+      scanCamStream = null;
+    }
+    var v = $('scanCamVideo');
+    if (v) { try { v.pause(); } catch (e) {} v.srcObject = null; }
+    var m = $('scanCamModal'); if (m) m.style.display = 'none';
+  }
+  function openScanCam() {
+    if (scanOffline()) { scanSay(OFFLINE_MSG); return; }
+    if (scanCamStream || scanCamOpening) return;
+    var modal = $('scanCamModal'), video = $('scanCamVideo');
+    if (!modal || !video || !navigator.mediaDevices ||
+        !navigator.mediaDevices.getUserMedia) { scanCamFallback(); return; }
+    scanCamOpening = true;
+    navigator.mediaDevices.getUserMedia(
+      { video: { facingMode: 'environment' }, audio: false }
+    ).then(function (stream) {
+      scanCamOpening = false;
+      scanCamStream = stream;
+      video.srcObject = stream;
+      modal.style.display = 'flex';
+      var p = video.play && video.play();
+      if (p && p.catch) p.catch(function () {});
+    }).catch(function () {
+      scanCamOpening = false;
+      stopScanCam();
+      scanCamFallback();
+    });
+  }
+  function shootScanCam() {
+    var video = $('scanCamVideo');
+    if (!video || !scanCamStream) return;
+    var vw = video.videoWidth || 0, vh = video.videoHeight || 0;
+    if (!vw || !vh) return; // frame not ready yet, keep modal open
+    var sc = Math.min(1, 1280 / Math.max(vw, vh));
+    var cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(vw * sc));
+    cv.height = Math.max(1, Math.round(vh * sc));
+    try { cv.getContext('2d').drawImage(video, 0, 0, cv.width, cv.height); }
+    catch (e) { cv.width = cv.height = 0; stopScanCam(); scanCamFallback(); return; }
+    stopScanCam(); // camera off before encode + scan
+    function deliver(b) {
+      cv.width = cv.height = 0;
+      if (b) scanHandleFile(b, true); else scanCamFallback();
+    }
+    if (cv.toBlob) {
+      try { cv.toBlob(deliver, 'image/jpeg', 0.8); }
+      catch (e) { deliver(null); }
+    } else if (cv.toDataURL) {
+      try {
+        var bin = atob(String(cv.toDataURL('image/jpeg', 0.8)).split(',')[1] || '');
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        deliver(new Blob([bytes], { type: 'image/jpeg' }));
+      } catch (e) { deliver(null); }
+    } else deliver(null);
+  }
+  on('scanCamShoot', 'click', shootScanCam);
+  on('scanCamClose', 'click', stopScanCam);
+  window.scanCamOpen = openScanCam; // harness + console
+  window.scanCamStop = stopScanCam;
+  window.scanCamShoot = shootScanCam;
+  /* scan-incamera:end */
 
   // Low-memory compress (Dec 14): scaled decode FIRST so a full-size
   // camera photo is never held in RAM (that crashed low-memory phones).
@@ -868,10 +948,10 @@
     }
     return viaImage();
   }
-  function scanCompress(file) {
+  function scanCompress(file, preShrunk) {
     // toBlob + FileReader preferred; rejects 'scan-too-large' on any
     // failure — the original full file is NEVER base64'd as fallback.
-    return scanShrinkBlob(file).then(function (blob) {
+    return (preShrunk ? Promise.resolve(file) : scanShrinkBlob(file)).then(function (blob) {
       return new Promise(function (resolve, reject) {
         var fr = new FileReader();
         fr.onload = function () {
@@ -925,12 +1005,12 @@
     if (photoBlob && typeof showScanPhoto === 'function') showScanPhoto(photoBlob);
     return true;
   }
-  function scanHandleFile(file) {
+  function scanHandleFile(file, preShrunk) {
     if (!file) return Promise.resolve(false);
     if (scanOffline()) { scanSay(OFFLINE_MSG); return Promise.resolve(false); }
     scanSay('📷 Scan လုပ်နေတယ်… ခဏ စောင့်ပါ');
     var photoBlob = null;
-    return scanCompress(file).then(function (c) {
+    return scanCompress(file, preShrunk).then(function (c) {
       photoBlob = c.blob;
       var b64 = c.b64;
       var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
