@@ -1,4 +1,9 @@
 /* 3D formula parser — implements ONLY the confirmed canon (Pho, Oct 22, 2026).
+ * Parser v33 (Pho, Dec 14): amount tail after a separator — a 4+-digit
+ * amount after a separator is the amount, split tail included
+ * ('377.213.684.3000r1000' = 15, 21,000; dot+space split likewise
+ * '377.213.684. 3000r1000'). A 3-digit tail is still a member, so
+ * '123.456.500' and '576.879.009.756.400' stay invalid (Nov 28 canon).
  * Parser v32 (Pho, Nov 28): separator before the reverse marker is the same
  * reverse — '245.790.657.r1000', '546,r1500', '789-097-654-r4500' now parse
  * (the member loop treats a reverse tail after a separator as the tail,
@@ -294,7 +299,7 @@
 
     // Space-separated subjects (Pho Oct 22): "567 765 15000k1000"-family.
     // Split with optional kyan-count check + stacked marker.
-    m = s.match(/^(\d{3}(?:\s+\d{3})+?)[\s\/\.]*(\d+)\s*(?:ကျန်အာ|ကျန်|အာ|R|r|@|\/)\s*(?:(\d+)\s*ကွက်\s*)?(\d+)$/);
+    m = s.match(/^(\d{3}(?:\s+\d{3})+?)(?!\d)[\s\/\.]*(\d+)\s*(?:ကျန်အာ|ကျန်|အာ|R|r|@|\/)\s*(?:(\d+)\s*ကွက်\s*)?(\d+)$/);
     if (m) {
       var subs2 = m[1].split(/\s+/);
       var sA = parseInt(m[2], 10), oA = parseInt(m[4], 10);
@@ -308,7 +313,7 @@
       return rS;
     }
     // Space subjects + ကျန်<count>ကွက် form: "567 765 15000k4q5000".
-    m = s.match(/^(\d{3}(?:\s+\d{3})+?)[\s\/\.]*(\d+)ကျန်\s*(\d+)\s*ကွက်\s*(\d+)$/);
+    m = s.match(/^(\d{3}(?:\s+\d{3})+?)(?!\d)[\s\/\.]*(\d+)ကျန်\s*(\d+)\s*ကွက်\s*(\d+)$/);
     if (m) {
       var subs3 = m[1].split(/\s+/);
       var sA3 = parseInt(m[2], 10), cnt3 = parseInt(m[3], 10), oA3 = parseInt(m[4], 10);
@@ -320,13 +325,15 @@
       rS3.head = subs3.length;
       return rS3;
     }
+    // v33 guard: (?!) after subjects stops a 4+-digit amount's first
+    // 3 digits being stolen as a subject ('377.213.684.3000r1000').
     // Mixed-separator subjects + split (Pho, Oct 24, item 4): bettors
     // write with no discipline, e.g. "304. 863 346 1000 R 250" — dots,
     // spaces and commas mixed between subjects, then a space amount and
     // an R split. Same Rule B math as the space-subjects split above;
     // this branch only ADDS forms (a marker after the amount is required,
     // so it steals nothing the member loop already parses).
-    m = s.match(/^(\d{3}(?:[\s.,~\-:*/]+\d{3})+?)\s*=?\s*(\d+)\s*(?:ကျန်အာ|ကျန်|အာ|R|r|@|\/)\s*(?:(\d+)\s*ကွက်\s*)?(\d+)$/);
+    m = s.match(/^(\d{3}(?:[\s.,~\-:*/]+\d{3})+?)(?!\d)\s*=?\s*(\d+)\s*(?:ကျန်အာ|ကျန်|အာ|R|r|@|\/)\s*(?:(\d+)\s*ကွက်\s*)?(\d+)$/);
     if (m) {
       var subsM = m[1].split(/[\s.,~\-:*/]+/);
       var sAM = parseInt(m[2], 10), oAM = parseInt(m[4], 10);
@@ -341,7 +348,7 @@
     // Parenthesized / braced split amounts (Pho, Oct 24): the (d-new)
     // form with the amount pair in brackets — "345,769 543-211(150r100)"
     // = 4 straights @150 + 17 perms @100 (Rule B, cross-listed kept).
-    m = s.match(/^(\d{3}(?:[\s.,~\-:*/]+\d{3})+?)\s*(?:\(\s*|\{\s*)(\d+)\s*(?:ကျန်အာ|ကျန်|အာ|R|r|@|\/)\s*(\d+)\s*(?:\)|\})$/);
+    m = s.match(/^(\d{3}(?:[\s.,~\-:*/]+\d{3})+?)(?!\d)\s*(?:\(\s*|\{\s*)(\d+)\s*(?:ကျန်အာ|ကျန်|အာ|R|r|@|\/)\s*(\d+)\s*(?:\)|\})$/);
     if (m) {
       var subsP = m[1].split(/[\s.,~\-:*/]+/);
       var sAP = parseInt(m[2], 10), oAP = parseInt(m[3], 10);
@@ -362,7 +369,7 @@
     // sibling): "304. 863 346 1000" = the three numbers at 1000 each.
     // The amount MUST follow a space, so "123.456.500" (dots throughout)
     // stays invalid — it has no amount, only three numbers.
-    m = s.match(/^(\d{3}(?:[\s.,~\-:*/]+\d{3})+?)(?:\s+|\s*=\s*)(\d+)$/);
+    m = s.match(/^(\d{3}(?:[\s.,~\-:*/]+\d{3})+?)(?!\d)(?:\s+|\s*=\s*)(\d+)$/);
     if (m) {
       var subsN = m[1].split(/[\s.,~\-:*/]+/);
       var sAN = parseInt(m[2], 10);
@@ -372,7 +379,7 @@
 
     // Parenthesized / braced straight amount (Pho, Oct 24): the (e-new)
     // form with the amount in brackets — "123.456(500)", "123.456{500}".
-    m = s.match(/^(\d{3}(?:[\s.,~\-:*/]+\d{3})+?)\s*(?:\(\s*|\{\s*)(\d+)\s*(?:\)|\})$/);
+    m = s.match(/^(\d{3}(?:[\s.,~\-:*/]+\d{3})+?)(?!\d)\s*(?:\(\s*|\{\s*)(\d+)\s*(?:\)|\})$/);
     if (m) {
       var subsQ = m[1].split(/[\s.,~\-:*/]+/);
       var sAQ = parseInt(m[2], 10);
@@ -537,6 +544,21 @@
         // so '123.456.500' stays invalid.
         var tailRest = s.slice(pos);
         if (/^=\s*\d+$/.test(tailRest) || (hadSpace && /^\d+$/.test(tailRest))) { rest = tailRest; break; }
+        // v33 (Pho, Dec 14): split amount tail after a separator —
+        // '377.213.684.3000r1000' (straight 3000 + reverse 1000) and the
+        // dot+space form '377.213.684. 3000r1000'. Marked by a space/'='
+        // after the separator (any amount, like v32b), or by the first
+        // amount being 4+ digits (a member is exactly 3, so it cannot
+        // be one). A bare 3-digit first amount stays a member:
+        // '377.213.684.500r100' is still listperm over 4 numbers.
+        var splitTail = tailRest.match(/^=\s*(\d+)\s*(?:ကျန်အာ|ကျန်|R|r|အာ|@|\/)\s*\d+$/) ||
+                        tailRest.match(/^(\d+)\s*(?:ကျန်အာ|ကျန်|R|r|အာ|@|\/)\s*\d+$/);
+        if (splitTail && (hadSpace || tailRest[0] === '=' || splitTail[1].length >= 4)) {
+          rest = tailRest[0] === '=' ? tailRest : '=' + tailRest; break;
+        }
+        // v33: bare 4+-digit straight amount after a separator
+        // ('377.213.684.3000' = the three @3000); 3-digit stays a member.
+        if (/^\d{4,}$/.test(tailRest)) { rest = tailRest; break; }
         continue;
       }
       rest = s.slice(savePos);
