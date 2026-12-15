@@ -1042,7 +1042,13 @@ function scanSpdPost(blob,app,headers,onRetry){
      capture input. Skew-safe: stale HTML has no modal, every wire
      goes through on() and every element is null-checked. */
   var scanCamStream = null, scanCamOpening = false;
-  function scanCamFallback() { var sf = $('scanCam'); if (sf) sf.click(); }
+  function scanCamFallback(msg) {
+    // Low-memory fix (Dec 15): NEVER fall back to the external capture
+    // input — MIUI kills Chrome behind the camera app and the photo is
+    // lost. Stay in-page; Pho allows Camera or uses Photo instead.
+    stopScanCam();
+    var es = $('entryStatus'); if (es) es.textContent = msg || '⚠️ ကင်မရာ မရပါ — Camera Allow လုပ်ပြီး ပြန်နှိပ်ပါ၊ ဒါမှမဟုတ် Photo ရွေးပါ';
+  }
   function stopScanCam() {
     if (scanCamStream) {
       try {
@@ -1063,9 +1069,15 @@ function scanSpdPost(blob,app,headers,onRetry){
     if (!modal || !video || !navigator.mediaDevices ||
         !navigator.mediaDevices.getUserMedia) { scanCamFallback(); return; }
     scanCamOpening = true;
+    // Capped stream (less RAM on low-memory phones); plain-video retry
+    // if the capped/back-camera request is rejected. Permission or
+    // no-camera errors do not retry.
     navigator.mediaDevices.getUserMedia(
-      { video: { facingMode: 'environment' }, audio: false }
-    ).then(function (stream) {
+      { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280, max: 1920 }, height: { ideal: 720, max: 1080 } }, audio: false }
+    ).catch(function (e) {
+      if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError' || e.name === 'NotFoundError')) throw e;
+      return navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    }).then(function (stream) {
       scanCamOpening = false;
       scanCamStream = stream;
       video.srcObject = stream;
@@ -1088,11 +1100,11 @@ function scanSpdPost(blob,app,headers,onRetry){
     cv.width = Math.max(1, Math.round(vw * sc));
     cv.height = Math.max(1, Math.round(vh * sc));
     try { cv.getContext('2d').drawImage(video, 0, 0, cv.width, cv.height); }
-    catch (e) { cv.width = cv.height = 0; stopScanCam(); scanCamFallback(); return; }
+    catch (e) { cv.width = cv.height = 0; scanCamFallback('❌ ပုံရိုက်မရပါ — ပြန်ကြိုးစားပါ'); return; }
     stopScanCam(); // camera off before encode + scan
     function deliver(b) {
       cv.width = cv.height = 0;
-      if (b) startScan(b, true); else scanCamFallback();
+      if (b) startScan(b, true); else scanCamFallback('❌ ပုံရိုက်မရပါ — ပြန်ကြိုးစားပါ');
     }
     if (cv.toBlob) {
       try { cv.toBlob(deliver, 'image/jpeg', 0.8); }
