@@ -16,7 +16,7 @@
   <!-- ပင်မ -->
   <section class="sec" id="sec-home">
   <div class="sessbar">
-    <select id="sessSel"></select>
+    <select id="sessSel" autocomplete="off"></select>
     <button class="sbtn" id="newSessBtn">ပွဲစဉ် အသစ်</button>
   </div>
     <div class="grid2">
@@ -36,10 +36,10 @@
 
   <!-- ထိုးကွက် တင် -->
   <section class="sec" id="sec-entry">
-    <div class="backrow ehead"><span class="back" data-go="home">&larr;</span><div class="pwrap" id="entryPersonWrap"><select class="inp" id="entryPerson" hidden></select><button type="button" class="pfield" id="entryPersonField">— ▾</button><div class="ppanel" id="entryPersonPanel" style="display:none"></div></div><button class="kbt gold" id="saveBtn" type="button" disabled>Save</button><button class="kbt" id="kbToggle" type="button">⌨</button></div>
-    <div id="entryNewPersonInline" style="display:none;gap:6px;margin:6px 0"><input class="inp" id="entryNewPersonName" placeholder="လူသစ် နာမည်"><button class="btn" id="entryNewPersonOk" type="button">အတည်</button><button class="btn" id="entryNewPersonCancel" type="button">မလုပ်တော့</button></div>
+    <div class="backrow ehead"><span class="back" data-go="home">&larr;</span><div class="pwrap" id="entryPersonWrap"><select class="inp" id="entryPerson" hidden autocomplete="off"></select><button type="button" class="pfield" id="entryPersonField">— ▾</button><div class="ppanel" id="entryPersonPanel" style="display:none"></div></div><button class="kbt gold" id="saveBtn" type="button" disabled>Save</button><button class="kbt" id="kbToggle" type="button">⌨</button></div>
+    <div id="entryNewPersonInline" style="display:none;gap:6px;margin:6px 0"><input class="inp" id="entryNewPersonName" placeholder="လူသစ် နာမည်" autocomplete="off"><button class="btn" id="entryNewPersonOk" type="button">အတည်</button><button class="btn" id="entryNewPersonCancel" type="button">မလုပ်တော့</button></div>
     <style>#scanCompare{display:flex;gap:8px;align-items:stretch}#scanCompare #board{flex:1 1 auto;min-width:0;width:100%;box-sizing:border-box}#scanCompare.has-photo #board{flex:0 0 calc(55% - 4px);width:calc(55% - 4px)}#scanPhotoPane{flex:0 0 calc(45% - 4px);width:calc(45% - 4px);position:relative;min-height:44vh}#scanPhotoPane img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#0d0d0d;border:1px solid #444;border-radius:10px;box-sizing:border-box}#scanPhotoHint{position:absolute;left:0;right:0;bottom:0;padding:4px 6px;font-size:12px;text-align:center;color:#ffd94a;background:rgba(0,0,0,.55);border-radius:0 0 10px 10px;pointer-events:none}#scanPhotoClose{position:absolute;top:4px;right:4px;width:30px;height:30px;border:0;border-radius:15px;background:rgba(0,0,0,.65);color:#fff;font-size:15px;line-height:1;z-index:2}#scanPhotoOverlay{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.94);display:none}#scanPhotoOverlay img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}#scanPhotoOverlayClose{position:absolute;top:14px;right:14px;padding:10px 16px;border:0;border-radius:20px;background:#c9a227;color:#111;font-size:15px;font-weight:700;z-index:2}</style>
-    <div id="scanCompare"><textarea class="ta board" id="board" inputmode="none" placeholder="123@500"></textarea><div id="scanPhotoPane" style="display:none"><img id="scanPhotoImg" alt="မူရင်း"><button type="button" id="scanPhotoClose" aria-label="ပုံပိတ်">✕</button><div id="scanPhotoHint">မူရင်း · နှိပ်၍ ကြီး</div></div></div>
+    <div id="scanCompare"><textarea class="ta board" id="board" inputmode="none" placeholder="123@500" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea><div id="scanPhotoPane" style="display:none"><img id="scanPhotoImg" alt="မူရင်း"><button type="button" id="scanPhotoClose" aria-label="ပုံပိတ်">✕</button><div id="scanPhotoHint">မူရင်း · နှိပ်၍ ကြီး</div></div></div>
     <div id="scanPhotoOverlay" style="display:none"><img id="scanPhotoOverlayImg" alt="မူရင်း"><button type="button" id="scanPhotoOverlayClose">✕ ပိတ်မည်</button></div>
     <div class="boardbar"><span>Last: <b id="lastTotal">0</b></span><span><b id="boardCount">0</b> ကွက် · Total <b id="boardTotal">0</b></span></div>
     <div class="prev" id="preview" style="display:none"></div>
@@ -51,8 +51,8 @@
       <button type="button" class="btn gray" id="scanChoiceClose" style="margin-top:0;flex:0 0 52px">✕</button>
     </div>
     <div id="scanStatus" class="status" style="display:none"></div>
-    <input type="file" id="scanCam" accept="image/*" hidden>
-    <input type="file" id="scanFile" accept="image/*" hidden>
+    <input type="file" id="scanCam" accept="image/*" hidden autocomplete="off">
+    <input type="file" id="scanFile" accept="image/*" hidden autocomplete="off">
     <style>#scanCamModal{position:fixed;inset:0;z-index:10000;background:#000;flex-direction:column}#scanCamVideo{flex:1 1 auto;width:100%;min-height:0;object-fit:contain;background:#000}#scanCamBar{display:flex;gap:10px;padding:14px;background:#111}#scanCamBar button{flex:1;padding:16px 10px;border:0;border-radius:12px;font-size:18px;font-weight:700}#scanCamShoot{background:#c9a227;color:#111}#scanCamClose{background:#333;color:#fff}</style>
     <div id="scanCamModal" style="display:none"><video id="scanCamVideo" autoplay playsinline muted></video><div id="scanCamBar"><button type="button" id="scanCamShoot">📷 ရိုက်မည်</button><button type="button" id="scanCamClose">ပိတ်မည်</button></div></div>
 
@@ -97,7 +97,7 @@
   <!-- ပေါက်သီး -->
   <section class="sec" id="sec-win">
     <div class="backrow"><span class="back" data-go="home">&larr;</span><h2>ပေါက်သီး</h2></div>
-    <input class="inp" id="winInput" inputmode="numeric" maxlength="3" placeholder="000">
+    <input class="inp" id="winInput" inputmode="numeric" maxlength="3" placeholder="000" autocomplete="off">
     <button class="btn" id="winBtn">သိမ်းမည်</button>
     <div class="status" id="winStatus"></div>
   </section>
@@ -111,7 +111,7 @@
   <!-- ဘောက်ချာ -->
   <section class="sec" id="sec-voucher">
     <div class="backrow"><span class="back" data-go="home">&larr;</span><h2>ဘောက်ချာ</h2></div>
-    <div class="pwrap" id="voucherPersonWrap"><select class="inp" id="voucherPerson" hidden></select><button type="button" class="pfield" id="voucherPersonField">— ▾</button><div class="ppanel" id="voucherPersonPanel" style="display:none"></div></div>
+    <div class="pwrap" id="voucherPersonWrap"><select class="inp" id="voucherPerson" hidden autocomplete="off"></select><button type="button" class="pfield" id="voucherPersonField">— ▾</button><div class="ppanel" id="voucherPersonPanel" style="display:none"></div></div>
     <div id="voucherBox"></div>
   </section>
 
@@ -120,7 +120,7 @@
     <div class="backrow"><span class="back" data-go="home">&larr;</span><h2>အကျွံ</h2></div>
     <!-- v2.20 (Pho Dec 9 21:15–21:23): hedge send — the bookie is picked from
          the app's own akan names only, never typed free. -->
-    <div class="pwrap" id="overBookieWrap"><select class="inp" id="overBookie" hidden><option value="">-- အကန်ဒိုင်ရွေးရန် --</option></select><button type="button" class="pfield" id="overBookieField">-- အကန်ဒိုင်ရွေးရန် -- ▾</button><div class="ppanel" id="overBookiePanel" style="display:none"></div></div>
+    <div class="pwrap" id="overBookieWrap"><select class="inp" id="overBookie" hidden autocomplete="off"><option value="">-- အကန်ဒိုင်ရွေးရန် --</option></select><button type="button" class="pfield" id="overBookieField">-- အကန်ဒိုင်ရွေးရန် -- ▾</button><div class="ppanel" id="overBookiePanel" style="display:none"></div></div>
     <div class="btnrow" id="overChunkRow">
       <button class="btn gray" data-chunk="10">10</button>
       <button class="btn gray" data-chunk="20">20</button>
@@ -141,14 +141,14 @@
         <button class="btn gray" id="overConfirmNo">✕ မနှုတ်ဘူး</button>
       </div>
     </div>
-    <textarea class="ta" id="overText" readonly style="display:none;margin-top:9px;min-height:80px"></textarea>
+    <textarea class="ta" id="overText" readonly style="display:none;margin-top:9px;min-height:80px" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
     <div class="status" id="overStatus"></div>
   </section>
 
   <!-- ဒိုင်ပိတ် -->
   <section class="sec" id="sec-blocked">
     <div class="backrow"><span class="back" data-go="home">&larr;</span><h2>ဒိုင်ပိတ် ဂဏန်း</h2></div>
-    <div class="frow"><input class="inp" id="blockedInput" placeholder="ဂဏန်း (527, 325 ...)"><button class="sbtn" id="blockedAdd">ထည့်</button></div>
+    <div class="frow"><input class="inp" id="blockedInput" placeholder="ဂဏန်း (527, 325 ...)" autocomplete="off"><button class="sbtn" id="blockedAdd">ထည့်</button></div>
     <div class="status" id="blockedStatus"></div>
     <div id="blockedList"></div>
     <div class="bhint">ဒီ ပွဲစဉ် အတွက် ပဲ — ဂဏန်း ကို နှိပ် ရင် ပြန် ဖြုတ် မယ်</div>
@@ -157,13 +157,13 @@
   <!-- လူစာရင်း -->
   <section class="sec" id="sec-people">
     <div class="backrow"><span class="back" data-go="home">&larr;</span><h2>လူစာရင်း</h2></div>
-    <input class="inp" id="pName" placeholder="အမည်">
-    <select class="inp" id="pRole"><option value="bettor">ထိုးသား</option><option value="akan">အကန်ဒိုင်</option></select>
+    <input class="inp" id="pName" placeholder="အမည်" autocomplete="off">
+    <select class="inp" id="pRole" autocomplete="off"><option value="bettor">ထိုးသား</option><option value="akan">အကန်ဒိုင်</option></select>
     <div class="frow">
-      <input class="inp" id="pPayout" type="text" inputmode="numeric" placeholder="အဆ-တွဒ် (550-10)">
-      <input class="inp" id="pComm" type="number" inputmode="numeric" placeholder="ကော်% (25/15/10)">
+      <input class="inp" id="pPayout" type="text" inputmode="numeric" placeholder="အဆ-တွဒ် (550-10)" autocomplete="off">
+      <input class="inp" id="pComm" type="number" inputmode="numeric" placeholder="ကော်% (25/15/10)" autocomplete="off">
     </div>
-    <input class="inp" id="pClosed" type="number" inputmode="numeric" placeholder="ပိတ်ဂဏန်း limit တကွက် (ဗလာ = limit မရှိ)">
+    <input class="inp" id="pClosed" type="number" inputmode="numeric" placeholder="ပိတ်ဂဏန်း limit တကွက် (ဗလာ = limit မရှိ)" autocomplete="off">
     <button class="btn" id="addPersonBtn">ထည့်မည်</button>
     <div class="status" id="peopleStatus"></div>
     <div id="peopleList" style="margin-top:10px"></div>
@@ -172,7 +172,7 @@
   <!-- ဆက်တင် -->
   <section class="sec" id="sec-settings">
     <div class="backrow"><span class="back" data-go="home">&larr;</span><h2>ဆက်တင်</h2></div>
-    <div class="setrow"><span>App Version</span><b>Offline v2.38</b></div>
+    <div class="setrow"><span>App Version</span><b>Offline v2.39</b></div>
     <div class="setrow"><span>ပွဲစဉ်</span><button class="danger" id="closeToggle">ပွဲစဉ် ပိတ်မည်</button></div>
     <div class="setrow"><span>App Reset</span><button class="danger" id="resetBtn">အကုန် ရှင်း</button></div>
   </section>
@@ -250,7 +250,7 @@
 <div class="modal hidden" id="limitModal">
   <div class="mbox">
     <h3>Limit</h3>
-    <input class="inp" id="limitInput" type="number" inputmode="numeric" style="margin-bottom:0">
+    <input class="inp" id="limitInput" type="number" inputmode="numeric" style="margin-bottom:0" autocomplete="off">
     <div class="mrow">
       <button class="sbtn gray" id="limitCancel" style="flex:1">မလုပ်</button>
       <button class="sbtn" id="limitSave" style="flex:1">သိမ်းမည်</button>
@@ -268,7 +268,7 @@
     </div>
     <div id="pmEdit" style="display:none">
       <input id="pmName" class="sheetInput" autocomplete="off" placeholder="အမည်">
-      <select id="pmRole" class="sheetInput"><option value="bettor">ထိုးသား</option><option value="akan">အကန်ဒိုင်</option></select>
+      <select id="pmRole" class="sheetInput" autocomplete="off"><option value="bettor">ထိုးသား</option><option value="akan">အကန်ဒိုင်</option></select>
       <input id="pmPayout" class="sheetInput" inputmode="numeric" autocomplete="off" placeholder="အဆ-တွဒ် (550-10)">
       <input id="pmComm" class="sheetInput" inputmode="numeric" autocomplete="off" placeholder="ကော်%">
       <input id="pmClosed" class="sheetInput" inputmode="numeric" autocomplete="off" placeholder="ပိတ်ဂဏန်း limit (ဗလာ = မရှိ)">
@@ -300,7 +300,7 @@
 <div id="printArea" aria-hidden="true"></div>
 <!-- All static elements must stay ABOVE these scripts: app.js wires buttons at load time, so anything below never gets listeners (lineMenu buttons were dead, Oct 25). -->
 <script src="parser3d.js?v=44"></script>
-<script src="app.js?v=55"></script>
+<script src="app.js?v=56"></script>
 <div id="gate" class="gate" style="display:none"></div>
 <script src="gate.js"></script>
 
