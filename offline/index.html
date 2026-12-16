@@ -172,7 +172,7 @@
   <!-- ဆက်တင် -->
   <section class="sec" id="sec-settings">
     <div class="backrow"><span class="back" data-go="home">&larr;</span><h2>ဆက်တင်</h2></div>
-    <div class="setrow"><span>App Version</span><b>Offline v2.39</b></div>
+    <div class="setrow"><span>App Version</span><b>Offline v2.40</b></div>
     <div class="setrow"><span>ပွဲစဉ်</span><button class="danger" id="closeToggle">ပွဲစဉ် ပိတ်မည်</button></div>
     <div class="setrow"><span>App Reset</span><button class="danger" id="resetBtn">အကုန် ရှင်း</button></div>
   </section>
@@ -300,9 +300,34 @@
 <div id="printArea" aria-hidden="true"></div>
 <!-- All static elements must stay ABOVE these scripts: app.js wires buttons at load time, so anything below never gets listeners (lineMenu buttons were dead, Oct 25). -->
 <script src="parser3d.js?v=44"></script>
-<script src="app.js?v=56"></script>
+<script src="app.js?v=57"></script>
 <div id="gate" class="gate" style="display:none"></div>
 <script src="gate.js"></script>
 
+<script>
+/* App-open cache registration (Pho Dec 16): instant reopen from Viber.
+   Reloads once onto a new shell only if nothing typed yet. */
+(function () {
+  if (!('serviceWorker' in navigator) || location.protocol.indexOf('http') !== 0) return;
+  var t0 = Date.now(), dirty = false;
+  ['input', 'change', 'keydown'].forEach(function (ev) {
+    document.addEventListener(ev, function () { dirty = true; }, true);
+  });
+  navigator.serviceWorker.addEventListener('message', function (e) {
+    if (!e.data || e.data.type !== 'shell-updated' || dirty) return;
+    if (Date.now() - t0 > 20000) return;
+    try {
+      if (sessionStorage.getItem('shellReloaded')) return;
+      sessionStorage.setItem('shellReloaded', '1');
+    } catch (err) {}
+    location.reload();
+  });
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js')
+      .then(function (r) { if (r.update) r.update().catch(function () {}); })
+      .catch(function () {});
+  });
+})();
+</script>
 </body>
 </html>
