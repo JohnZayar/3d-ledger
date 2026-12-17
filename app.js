@@ -748,6 +748,83 @@
     $('sec-entry').style.paddingBottom = kbOpen ? (kb.offsetHeight + 18) + 'px' : '';
     if (kbOpen) $('board').focus();
   });
+  /* Amount auto-zeros (Pho Dec 17 23:25: 2D မှာ ပေါ်တယ် 3Dမှာ
+     မပေါ်ဘူး) — same as 2D Master Offline v85: typing an amount
+     shows two zeros at once (5 -> 500, 65 -> 6500), cursor stuck
+     right after the zeros, next digit goes BEFORE them, one ⌫
+     drops one zero (6500 -> 650). Starts ONLY in a clear amount
+     position: right after = r R @ အာ * ** or an amount formula
+     (ထွိုင် ရာပြည့် အခွ ရှေ့ပူး နောက်ပူး အပူးစုံ bare; digit+
+     ထိပ်/နောက်/အလယ်/အပါ/ဘရိတ်/ပွင့်/ဒဲ့/ကျန်/စီးရီး).
+     Never in a number position: 123 456 stays 123 456 (space
+     does not start it in 3D). '*' can also separate members
+     (123*456=500): zeros started after '*' are stripped if the
+     next key is . / or = (never valid after a *-amount), so the
+     member reading survives. Any other key / cursor move /
+     phone-keyboard typing ends it; shown zeros are real text. */
+  /* AUTOZERO-START */
+  var kbAutoZeros = null; /* {pos, count:2|1, star:bool} */
+  var KB_BARE_FORMULAS = ['ထွိုင်ဆယ်ကွက်', 'နောက်ပူး', 'ထိပ်ပူး', 'ရှေ့ပူး', 'အပူးစုံ', 'ရာပြည့်', 'အခွ', 'ထွိုင်'];
+  function kbAmountStart(before) {
+    if (/[=rR@*]$/.test(before) || before.endsWith('အာ')) return true;
+    if (/(ထိပ်|နောက်|အလယ်)စီးရီး$/.test(before)) return true;
+    if (/\d(ထိပ်|နောက်|အလယ်|အပါ|ဘရိတ်|ပွင့်|ဒဲ့|ကျန်)$/.test(before)) return true;
+    return KB_BARE_FORMULAS.some(function (f) { return before.endsWith(f); });
+  }
+  function kbAutoLive(b) {
+    if (!kbAutoZeros) return false;
+    var st = b.selectionStart, en = b.selectionEnd;
+    var zeros = kbAutoZeros.count === 2 ? '00' : '0';
+    if (st !== kbAutoZeros.pos || en !== st ||
+        b.value.slice(st - kbAutoZeros.count, st) !== zeros) {
+      kbAutoZeros = null;
+      return false;
+    }
+    return true;
+  }
+  /* Returns true when the key was fully handled here. */
+  function kbAutoKey(b, t, setCaret) {
+    var st = b.selectionStart == null ? b.value.length : b.selectionStart;
+    var en = b.selectionEnd == null ? st : b.selectionEnd;
+    var isDigit = /^[0-9]$/.test(t) || t === '000';
+    if (t === '⌫' && st === en && st > 0 && kbAutoLive(b)) {
+      b.value = b.value.slice(0, st - 1) + b.value.slice(st);
+      setCaret(st - 1);
+      kbAutoZeros.count -= 1;
+      kbAutoZeros.pos = st - 1;
+      if (kbAutoZeros.count <= 0) kbAutoZeros = null;
+      return true;
+    }
+    if (isDigit && st === en && kbAutoLive(b)) {
+      var at = st - kbAutoZeros.count;
+      b.value = b.value.slice(0, at) + t + b.value.slice(at);
+      kbAutoZeros.pos = st + t.length;
+      setCaret(kbAutoZeros.pos);
+      return true;
+    }
+    if (st === en && kbAutoLive(b) && kbAutoZeros.star &&
+        (t === '.' || t === '/' || t === '=')) {
+      var cut = st - kbAutoZeros.count;
+      b.value = b.value.slice(0, cut) + t + b.value.slice(st);
+      setCaret(cut + t.length);
+      kbAutoZeros = null;
+      return true;
+    }
+    var wasLive = kbAutoLive(b);
+    kbAutoZeros = null;
+    if (/^[1-9]$/.test(t) && st === en && !wasLive) {
+      var after = b.value.slice(en);
+      var before = b.value.slice(0, st);
+      if ((after === '' || /^\s/.test(after)) && kbAmountStart(before)) {
+        b.value = b.value.slice(0, st) + t + '00' + after;
+        setCaret(st + 3);
+        kbAutoZeros = { pos: st + 3, count: 2, star: before.endsWith('*') };
+        return true;
+      }
+    }
+    return false;
+  }
+  /* AUTOZERO-END */
   on('kb', 'click', function (e) {
     var k = e.target.closest('.k'); if (!k) return;
     var t = k.getAttribute('data-t');
@@ -755,6 +832,10 @@
     var st = b.selectionStart == null ? b.value.length : b.selectionStart;
     var en = b.selectionEnd == null ? st : b.selectionEnd;
     b.focus();
+    if (kbAutoKey(b, t, kbSetCaret)) {
+      b.dispatchEvent(new Event('input', { bubbles: true }));
+      return;
+    }
     if (t === '⌫') {
       if (en > st) { b.value = b.value.slice(0, st) + b.value.slice(en); kbSetCaret(st); }
       else if (st > 0) { b.value = b.value.slice(0, st - 1) + b.value.slice(st); kbSetCaret(st - 1); }
