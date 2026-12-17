@@ -1,4 +1,26 @@
 /* 3D formula parser — implements ONLY the confirmed canon (Pho, Oct 22, 2026).
+ * Parser v37 (Pho, Dec 17): four supplied forms, all previously red or
+ * green-but-wrong. (1) Chained '=' member + reverse tail:
+ * '188=117r2000' = 188/818/881/117/171/711, 6 / 12,000 (was 3 / 4,117 —
+ * 117 stolen as a straight amount; a 3-digit non-multiple-of-50 after
+ * '=' before r/R/@/အာ is a MEMBER, same money rule as v36; explicit
+ * ကျန် split amounts unchanged). (2) '* = ** = R' (Pho's words,
+ * reversing the Oct 22 separator-only rule for the amount position):
+ * '200*1000' and '200**1000' = 200/020/002, 3 / 3,000 (was straight
+ * 1 / 1,000); '200*500' = 3 / 1,500. '*' between members stays a
+ * separator ('123*456=500' list, '123*456r1000' listperm,
+ * '123*500r100' listperm over 123+500 unchanged); only '*'/'**'
+ * immediately before the FINAL amount reads as R. (3) Extra ', .'
+ * tolerated: '123=234=475=,2000,r,5000' = 18 / 81,000 split, same as
+ * without the extras; stray ', .' around '=' / r / amounts and
+ * doubled/mixed separator runs between members read as one separator
+ * ('188..117r2000' listperm 6 / 12,000, was split 3 / 4,117), while
+ * the ellipsis amount tail stays ('963.963...500' list @500) and
+ * slash members are untouched ('123,/23=500'). (4) Comma-grouped
+ * amounts: '117 r 50,000' = 3 / 150,000; proper thousands grouping
+ * only ('50,00' / '5,0000' stay red), and a 3-digit first group after
+ * a member separator stays members ('123,456=500' list unchanged).
+ * Display stays verbatim; only the parse copy is normalized.
  * Parser v36 (Pho, Dec 14): duplicates NEVER merge — every written
  * member expands independently and overlaps are kept
  * ('963.658.963.651R5500' = 24 / 132,000, was 18 / 99,000 with the
@@ -182,6 +204,74 @@
     s = s.replace(/['"•`´]/g, ',').replace(/\[/g, '(').replace(/\]/g, ')');
     s = s.replace(/^(\d{3})[)}](\d)/, '$1=$2');
 
+    // --- Parser v37 normalization (Pho, Dec 17) ---
+    // (4) Comma-grouped amounts: '117 r 50,000', '123=100,000r50,000',
+    // '200*1,000'. Proper thousands grouping only — the lookaheads keep
+    // '50,00' / '5,0000' / '50,000,00' unconverted (they stay red).
+    // A 3-digit first group right after a member separator is members,
+    // not an amount ('123,456=500', '123.234,567r500' unchanged); a
+    // 1-2 digit first group can never be a member, so it is an amount
+    // wherever it stands after a non-digit.
+    s = s.replace(/(^|[^\d,])(\d{1,3}(?:,\d{3})+)(?!\d)(?!,\d)/g,
+      function (m0, prev, token) {
+        if (token.split(',')[0].length === 3 && '.,-~:/'.indexOf(prev) >= 0) return m0;
+        return prev + token.replace(/,/g, '');
+      });
+    // (3) Extra ', .' (Pho: '(, .) ပိုနေတာ'): leading/trailing strays,
+    // strays around '=' and the reverse/kyan markers, and a stray run
+    // between an unambiguous amount (not 3 digits — a 3-digit token
+    // before ',r' is a member: '123=500,r200' listperm unchanged) and
+    // its marker. '123=234=475=,2000,r,5000' -> '123=234=475=2000r5000'.
+    s = s.replace(/^[\s,.]+/, '').replace(/[\s,.]+$/, '');
+    s = s.replace(/=[,.]+(?=\d)/g, '=');
+    s = s.replace(/(\d)[,.]+(?==)/g, '$1');
+    s = s.replace(/([rR@])[,.]+(?=\d)/g, '$1');
+    s = s.replace(/(အာ|ကျန်|ဒဲ့)[,.]+(?=\d)/g, '$1');
+    s = s.replace(/[,.]+(?=ကျန်)/g, '');
+    s = s.replace(/(\d+)[,.]+(?=[rR@]|အာ|ကျန်)/g, function (m0, token) {
+      return token.length === 3 ? m0 : token;
+    });
+    // Doubled/mixed separator runs between digits read as ONE
+    // separator ('188..117r2000', '188,.117=2000', '188--500r100').
+    // A run before the final amount keeps the ellipsis amount tail
+    // ('963.963...500' @500, '123,234,.500' @500); a run containing
+    // '*' collapses to '*' (the R rule below decides); a run
+    // containing '=' collapses to '=' before a final amount
+    // ('188==500'). Slash runs are left alone — '/' is member syntax
+    // ('123,/23=500', '///'), never an extra separator to swallow.
+    s = s.replace(/(\d)([ \t]*[.,\-~:*=][ \t.,\-~:*=]*)(?=\d)/g,
+      function (m0, digit, run, offset, full) {
+        if (run.replace(/[ \t]/g, '').length < 2) return m0;
+        if (run.indexOf('*') >= 0) return digit + '*';
+        var after = full.slice(offset + m0.length);
+        var tok = after.match(/^\d+/)[0];
+        var suffix = after.slice(tok.length);
+        if (suffix === '' || /^\s*\{-\d/.test(suffix)) {
+          return digit + (run.indexOf('=') >= 0 ? '=' : '..');
+        }
+        return digit + '.';
+      });
+    // Extra separator run right before the reverse marker:
+    // '188.,r500' / '188==r500' read as '188r500' (same-char runs
+    // already parsed via the member loop; mixed runs were red).
+    s = s.replace(/(\d)[.,\-~:=]{2,}(?=[rR@])/g, '$1');
+    // (2) '* = ** = R' before the FINAL amount (Pho, Dec 17):
+    // '200*1000' / '200**1000' / '200*500' are permutation lines.
+    // A 3-digit non-multiple-of-50 tail is a member, never money, so
+    // '123*117' stays red (list with no amount), and '*' between
+    // members is untouched ('123*456=500', '123*500r100').
+    s = s.replace(/\*+\s*(\d+)(?=\s*(?:\{-\d|$))/g, function (m0, amt) {
+      if (amt.length === 3 && parseInt(amt, 10) % 50 !== 0) return m0;
+      return 'r' + amt;
+    });
+    // (1) Chained '=' member before a reverse tail: a 3-digit
+    // non-multiple-of-50 after '=' is a member, not a straight
+    // amount ('188=117r2000' -> '188.117r2000' listperm 6 / 12,000;
+    // '188=500r200' split unchanged; explicit ကျန် unchanged).
+    s = s.replace(/\s*=\s*(\d{3})(?=\s*(?:[rR@]|အာ))/g, function (m0, num) {
+      return parseInt(num, 10) % 50 !== 0 ? '.' + num : m0;
+    });
+
     // Exclusion (Pho, Oct 25): a trailing {-...} group removes its
     // numbers from the expansion (applied after the body parses, so
     // it works for every line kind; stacked groups recurse).
@@ -314,6 +404,12 @@
     // a NUMBER, never money (Pho) — '963.963R500' is listperm over two
     // 963s (12), not a split at amount 963. Fall through to members.
     if (mSp5 && mSp5[2].length === 3 && parseInt(mSp5[2], 10) % 50 !== 0) mSp5 = null;
+    // v37 money guard, '=' form: '188=117r2000' is a chained member
+    // list, never a split at amount 117 (normalization above already
+    // rewrites it; this keeps any missed spelling safe). An explicit
+    // ကျန် split amount is the writer's stated price and stays.
+    if (mEq5 && mEq5[2].length === 3 && parseInt(mEq5[2], 10) % 50 !== 0 &&
+        s.indexOf('ကျန်') === -1) mEq5 = null;
     m = mEq5 || mSp5 ||
         // v34 (Pho, Dec 14): hyphen split writing '436-500r200' — one
         // number, hyphen, straight amount, reverse marker + amount.
@@ -642,6 +738,15 @@
         // '377.213.684.500r100' is still listperm over 4 numbers.
         var splitTail = tailRest.match(/^=\s*(\d+)\s*(?:ကျန်အာ|ကျန်|R|r|အာ|@|\/)\s*\d+$/) ||
                         tailRest.match(/^(\d+)\s*(?:ကျန်အာ|ကျန်|R|r|အာ|@|\/)\s*\d+$/);
+        // v37 money guard: a 3-digit non-multiple-of-50 first tail is
+        // a MEMBER, not a split amount, even when a space marks it
+        // ('188 . 117r2000' listperm like '188.117r2000', was split
+        // 3 / 4,117; '377.213.684. 475r100' listperm like the
+        // no-space form). Explicit ကျန် split amounts stay.
+        if (splitTail && splitTail[1].length === 3 &&
+            parseInt(splitTail[1], 10) % 50 !== 0 &&
+            tailRest.indexOf('ကျန်') === -1 &&
+            !/^=?\s*\d+\s*\//.test(tailRest)) splitTail = null;
         if (splitTail && (hadSpace || tailRest[0] === '=' || splitTail[1].length >= 4)) {
           rest = tailRest[0] === '=' ? tailRest : '=' + tailRest; break;
         }
@@ -695,6 +800,16 @@
     tm = rest.match(/^\s*=\s*(\d+)\s*(?:ကျန်အာ|ကျန်|R|r|အာ|@|\/)\s*(\d+)$/) ||
          rest.match(/^\s*ဒဲ့\s*(\d+)\s*(?:အာ|ကျန်)\s*(\d+)$/) ||
          rest.match(/^\s*(?:\(\s*|\{\s*)(\d+)\s*(?:ကျန်အာ|ကျန်|R|r|အာ|@|\/)\s*(\d+)\s*(?:\)|\})$/);
+    // v37 money guard: an '=' split tail whose first amount is a
+    // 3-digit non-multiple-of-50 is a chained member, not a price
+    // (normalization rewrites it to a '.' member; any spelling that
+    // still lands here is red, never green-but-wrong). Bracket and
+    // ဒဲ့ amount pairs are explicit prices and stay.
+    if (tm && /^\s*=/.test(rest) && tm[1].length === 3 &&
+        parseInt(tm[1], 10) % 50 !== 0 && rest.indexOf('ကျန်') === -1 &&
+        !/^\s*=\s*\d+\s*\//.test(rest)) {
+      return invalid(raw);
+    }
     if (tm) {
       var sAmt = parseInt(tm[1], 10), oAmt = parseInt(tm[2], 10);
       if (!(sAmt > 0) || !(oAmt > 0)) return invalid(raw);
