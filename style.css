@@ -168,3 +168,8 @@ table.vt tr.vtote td { background: #2e2a0d; }
 table.vt tr.vtote td.frm { color: #ffd94a; }
 .xgrid span.w { background: #3a1414; border-color: #e04848; color: #ff8f8f; }
 .xgrid span.t { background: #33300f; border-color: #c9a227; color: #ffd94a; }
+
+/* Long-line fix (Pho Dec 21): unbroken long formula must wrap, never
+   overflow/cut off right side in preview/badbox/voucher. */
+.prev, #badbox, .vline, .vbatch, .sheetTitle { overflow-wrap:anywhere; word-break:break-all; }
+textarea.ta.board { overflow-wrap:anywhere; }
