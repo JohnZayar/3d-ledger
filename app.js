@@ -545,7 +545,7 @@
      text on its own. Bridge first (APK), then readText (Chrome asks
      permission; denied -> long-press hint). */
   function pasteToBoard() {
-    function done() { parseBoard(); $('board').focus(); }
+    function done() { parseBoard(); var b=$('board'); b.focus(); try{b.setSelectionRange(b.value.length,b.value.length);}catch(e){} kbScrollCaret(); }
     function hint() { $('entryStatus').textContent = 'Paste မရပါ — စာကို long-press နဲ့ paste လုပ်ပါ'; }
     var text = null;
     try {
@@ -739,7 +739,24 @@
 
   /* ---------- quick keyboard (mock-approved layout, Oct 24) ---------- */
   var kbOpen = false;
-  function kbSetCaret(pos) { try { $('board').setSelectionRange(pos, pos); } catch (e) {} }
+  function kbSetCaret(pos) { try { $('board').setSelectionRange(pos, pos); } catch (e) {} kbScrollCaret(); }
+  /* Long-line fix (Pho Dec 21): after quick-keyboard/paste insert,
+     scroll board so caret (end of long line) is visible — amount
+     must not appear stuck at end of first visual line. */
+  function kbScrollCaret() {
+    var b = $('board'); if (!b) return;
+    try {
+      var pos = b.selectionStart == null ? b.value.length : b.selectionStart;
+      if (pos >= b.value.length - 1) { b.scrollTop = b.scrollHeight; return; }
+      var before = b.value.slice(0, pos);
+      var lines = before.split('\n').length;
+      var lh = parseFloat(getComputedStyle(b).lineHeight) || 31;
+      var y = lines * lh;
+      if (y > b.scrollTop + b.clientHeight - lh) b.scrollTop = y - b.clientHeight + lh * 2;
+      else if (y < b.scrollTop + lh) b.scrollTop = Math.max(0, y - lh * 2);
+    } catch (e) {}
+  }
+
   on('kbToggle', 'click', function () {
     kbOpen = !kbOpen;
     var kb = $('kb'); if (!kb) return;
