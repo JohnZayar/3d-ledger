@@ -1,4 +1,15 @@
 /* 3D formula parser — implements ONLY the confirmed canon (Pho, Oct 22, 2026).
+ * Parser v39 (audit, Dec 21): (1) dot separator + jammed amount —
+ * '456.7891000' = 456,789 @1000 (2 / 2,000), same as the comma form;
+ * the dot-amount branch was stealing it as 456 @7,891,000. A tail of
+ * 7+ digits after the dot is member + jammed 4+-digit amount (the
+ * v35 jammed rule); a shorter tail stays dot-amount ('740.1000',
+ * '123.456500' @456,500 unchanged). Jammed list split likewise:
+ * '456.7891000r500' = list split 12 / 7,000, not 456 @7,891,000.
+ * (2) A bare comma-grouped amount alone ('1,234,500', '1,000,500')
+ * is RED — it was inventing a number (123 @4,500 / 100 @500) via
+ * the single-jammed branch. Comma-grouped amount after a number
+ * stays ('123=1,234,500' @1,234,500).
  * Parser v38 (Pho, Dec 18): money is 50-steps, minimum 50 —
  * 50/100/150/200/250/300/350/400/450/500...; 67 is not money, 567 is
  * not money. ANY amount position (straight =, r/R/@/အာ/star, split
@@ -222,6 +233,11 @@
     s = s.replace(/['"•`´]/g, ',').replace(/\[/g, '(').replace(/\]/g, ')');
     s = s.replace(/^(\d{3})[)}](\d)/, '$1=$2');
 
+    // Parser v39: a bare comma-grouped amount alone is not a bet —
+    // no number was written, so never invent one ('1,234,500' was
+    // 123 @4,500, '1,000,500' was 100 @500). Red whole line.
+    if (/^\d{1,3}(,\d{3})+$/.test(s)) return invalid(raw);
+
     // --- Parser v37 normalization (Pho, Dec 17) ---
     // (4) Comma-grouped amounts: '117 r 50,000', '123=100,000r50,000',
     // '200*1,000'. Proper thousands grouping only — the lookaheads keep
@@ -398,11 +414,32 @@
       return finish([m[1]], dA3, raw, 'single');
     }
     // (d) Dot amount (typed like the handwritten slips): 740.1000 / 740. 1000.
+    // v39: a 7+-digit tail is NOT an amount — it is a second member
+    // with a jammed 4+-digit amount ('456.7891000' = 456,789 @1000,
+    // like '456,7891000'); fall through to the jammed branch below.
+    // Shorter tails stay dot-amount ('123.456500' = 123 @456,500).
     m = s.match(/^(\d{3})\.\s*(\d+)$/);
+    if (m && m[2].length >= 7) m = null;
     if (m) {
       var dA4 = parseInt(m[2], 10);
       if (!(dA4 > 0)) return invalid(raw);
       return finish([m[1]], dA4, raw, 'single');
+    }
+
+    // v39 jammed list split: '456.7891000r500' / '456,7891000r500' —
+    // last member carries a jammed 4+-digit straight amount, then the
+    // reverse marker + second amount; same Rule B split as the spaced
+    // '456.789 1000r500' (12 / 7,000). Before, the single-number split
+    // / member loop stole it as 456 straight @7,891,000 (6 / 7,893,500).
+    m = s.match(/^(\d{3}(?:[.,~\-:*/ ]+\d{3})+)(\d{4,})\s*(?:ကျန်အာ|ကျန်|R|r|အာ|@)\s*(\d+)$/);
+    if (m && parseInt(m[2], 10) % 50 === 0) {
+      var jSplitNums = m[1].split(/[.,~\-:*/ ]+/).filter(function (x) { return !!x; });
+      if (jSplitNums.every(function (x) { return /^\d{3}$/.test(x); })) {
+        var jSp = splitItems(jSplitNums, parseInt(m[2], 10), parseInt(m[3], 10));
+        var jRr = finishItems(jSp.straights.concat(jSp.kyans), raw, 'split');
+        jRr.head = jSplitNums.length;
+        return jRr;
+      }
     }
 
     // Single-number spaced split (Pho, Nov 1; moved BEFORE the
