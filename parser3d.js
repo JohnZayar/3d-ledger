@@ -1,4 +1,15 @@
 /* 3D formula parser — implements ONLY the confirmed canon (Pho, Oct 22, 2026).
+ * Parser v38 (Pho, Dec 18): money is 50-steps, minimum 50 —
+ * 50/100/150/200/250/300/350/400/450/500...; 67 is not money, 567 is
+ * not money. ANY amount position (straight =, r/R/@/အာ/star, split
+ * both sides, formula, jammed, bracket, dae/kyan, range) carrying an
+ * amount < 50 or not a multiple of 50 makes the WHOLE line red —
+ * enforced once in finishItems so no branch can guess past it.
+ * '345.67r1000' (was green 6 / 5,067, 67 stolen as straight kyat)
+ * and '345.6r1000' are red; '123=67' / '123=567' / '123=40' red.
+ * Member-vs-money canon unchanged: '123456=1000' = 123+456 @1000
+ * (Pho confirmed), '188=117r2000' 117 is a number, '436-567r200'
+ * 567 is a member. Display stays verbatim.
  * Parser v37 (Pho, Dec 17): four supplied forms, all previously red or
  * green-but-wrong. (1) Chained '=' member + reverse tail:
  * '188=117r2000' = 188/818/881/117/171/711, 6 / 12,000 (was 3 / 4,117 —
@@ -181,6 +192,13 @@
   }
 
   function finishItems(items, formula, kind) {
+    // Parser v38 (Pho, Dec 18): money minimum 50, 50-steps only.
+    // Every item amount in every branch passes here; an invalid
+    // amount (67, 567, 40, 6...) reddens the whole line.
+    for (var fi = 0; fi < items.length; fi++) {
+      var fa = items[fi].amount;
+      if (!(fa >= 50) || fa % 50 !== 0) return invalid(formula);
+    }
     var total = items.reduce(function (a, it) { return a + it.amount; }, 0);
     return {
       ok: true, items: items, formula: formula,
