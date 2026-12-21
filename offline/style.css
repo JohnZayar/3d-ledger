@@ -241,3 +241,8 @@ table.vt tr.vtot td:first-child { text-align: left; white-space: nowrap; }
 .nintro { font-size: 13.5px; color: #cfcfcf; line-height: 1.65; }
 .gex { background: #232429; border: 1px solid #3a3b41; border-radius: 8px; padding: 8px 10px; margin: 6px 0; font-size: 14px; }
 .gex b { color: #e8c84a; }
+
+/* Long-line fix (Pho Dec 21): unbroken long formula must wrap, never
+   overflow/cut off right side in preview/badbox/voucher. */
+.prev, #badbox, .vline, .vbatch, .sheetTitle { overflow-wrap:anywhere; word-break:break-all; }
+textarea.ta.board { overflow-wrap:anywhere; }
