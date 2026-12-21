@@ -189,3 +189,8 @@ table.vt tr.vtote td.frm { color: #cdd2d9; }
 /* Exclude-and-save button (Pho Oct 25, v17): blue-slate, distinct
    from the green Save; shown only when a line is blocked. */
 #exclSaveBtn { background: #2b3242; border: 1px solid #8fb8e8; color: #cfd6e4; }
+
+/* Long-line fix (Pho Dec 21): unbroken long formula must wrap, never
+   overflow/cut off right side in preview/badbox/voucher. */
+.prev, #badbox, .vline, .vbatch, .sheetTitle { overflow-wrap:anywhere; word-break:break-all; }
+textarea.ta.board { overflow-wrap:anywhere; }
