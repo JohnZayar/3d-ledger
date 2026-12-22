@@ -116,6 +116,20 @@
     el.addEventListener('click', function () { go(el.getAttribute('data-go')); });
   });
 
+  /* v2.51 left drawer (Pho Dec 22: ဆက်တင် + ဖော်မြူလာ ဘယ်ဘက်၊ ထိမှပေါ်).
+     ☰ opens, scrim/item tap closes (2D Master drawer pattern). All wiring null-safe via on() and
+     guarded lookups so a cached older index.html can never stop boot. */
+  function setDrawer(open) {
+    var d = $('leftDrawer'), sc = $('drawerScrim');
+    if (d) { d.classList.toggle('open', !!open); d.setAttribute('aria-hidden', open ? 'false' : 'true'); }
+    if (sc) sc.classList.toggle('open', !!open);
+  }
+  on('drawerBtn', 'click', function () { setDrawer(true); });
+  on('drawerScrim', 'click', function () { setDrawer(false); });
+  document.querySelectorAll('#leftDrawer [data-go]').forEach(function (el) {
+    el.addEventListener('click', function () { setDrawer(false); });
+  });
+
   /* ---------- sessions ---------- */
   function renderSessions() {
     var sel = $('sessSel');
@@ -1428,8 +1442,10 @@ function scanSpdPost(blob,app,headers,onRetry){
      trailing total (reverse/split/ဒဲ့ forms, where '=' would change
      the meaning), and if even that does not re-parse (bare inherited
      line, blank formula) it expands to one 'number=amount' per record.
-     Share text reuses vcopyTexts, so it inherits this; the Share
-     receipt image and Print keep their grid rows unchanged. */
+     Share text reuses vcopyTexts, so it inherits this. v2.51: the
+     Share receipt image shows the same equals line ONCE per entered
+     line (no formula label + expanded number/amount duplicate rows);
+     Print keeps its grid rows unchanged. */
   function voucherCopyLine(lineRecs) {
     var formula = String((lineRecs[0] && lineRecs[0].formula) || '').trim();
     function exact(text) {
@@ -1574,7 +1590,7 @@ function scanSpdPost(blob,app,headers,onRetry){
         if (sec.head) add(42, function (y) { left(sec.head, y + 32, fitFont(fontHead, sec.head, LW)); });
         sec.groups.forEach(function (g) {
           if (g.label) add(36, function (y) { left(g.label, y + 28, fontLabel); });
-          g.rows.forEach(function (r) { add(38, function (y) { left(r.num, y + 30, fontRow); right(r.amt, y + 30, fontRow); }); });
+          g.rows.forEach(function (r) { add(38, function (y) { left(r.num, y + 30, fitFont(fontRow, r.num, r.amt ? LW * 0.62 : LW)); if (r.amt) right(r.amt, y + 30, fontRow); }); });
           if (g.total) add(46, function (y) { sep(y + 6); left('Total', y + 36, fontTotal); right(g.total, y + 36, fontTotal); });
         });
       });
@@ -1649,7 +1665,7 @@ function scanSpdPost(blob,app,headers,onRetry){
     var area = $('printArea');
     if (!m || !area) return false;
     var body = '';
-    m.groups.forEach(function (g) {
+    (m.printGroups || m.groups).forEach(function (g) {
       body += '<div class="pr-batch">' + esc(g.label) + '</div>' +
         '<table class="pr-table"><thead><tr><th>ဂဏန်း</th><th>ပမာဏ</th></tr></thead><tbody>' +
         g.rows.map(function (r) { return '<tr><td>' + esc(r.num) + '</td><td>' + esc(r.amt) + '</td></tr>'; }).join('') +
@@ -1751,7 +1767,13 @@ function scanSpdPost(blob,app,headers,onRetry){
       vcopyTexts[key] = cur.name + '\n' + (s.date || '') + '\nNO ' + b.no + '\n' + tlines.join('\n') + '\nTotal ' + fmt(total);
       vshareModels[key] = {
         person: cur.name, date: s.date || '', no: b.no, total: fmt(total),
-        groups: b.lines.map(function (lineRecs) {
+        // v2.51 Share image: equals form once per line (tlines), no
+        // duplicate formula label + expanded number/amount rows.
+        groups: b.lines.map(function (lineRecs, li) {
+          return { label: '', rows: tlines[li].split('\n').map(function (t) { return { num: t, amt: '' }; }) };
+        }),
+        // Print keeps its old grid (label + number/amount rows).
+        printGroups: b.lines.map(function (lineRecs) {
           var lb = lineRecs[0].formula;
           if (lineRecs[0].isFormula || lineRecs.length > 1) lb += ' (' + lineRecs.length + ')';
           return { label: lb, rows: lineRecs.map(function (r) { return { num: r.number, amt: fmt(r.amount) }; }) };

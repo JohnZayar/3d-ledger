@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>3D Master</title>
-<link rel="stylesheet" href="style.css?v=47">
+<link rel="stylesheet" href="style.css?v=48">
 </head>
 <body>
 <div class="app">
 
-  <div class="hdr"><div class="brand"><img class="badge-img" src="logo.png" alt="3D"><b>3D <span class="g">MASTER</span></b></div><span id="hdrDate"></span></div>
+  <div class="hdr"><button type="button" class="drawerBtn" id="drawerBtn" aria-label="မီနူး">☰</button><div class="brand"><img class="badge-img" src="logo.png" alt="3D"><b>3D <span class="g">MASTER</span></b></div><span id="hdrDate"></span></div>
 
 
 
@@ -26,10 +26,8 @@
       <div class="tile" data-go="over"><svg viewBox="0 0 24 24"><path d="M3 20h18"/><path d="M6 14l5-6 4 3 5-7"/><path d="M15 4h5v5"/></svg>အကျွံ</div>
       <div class="tile" data-go="kyingal"><svg viewBox="0 0 24 24"><path d="M12 3v18M5 21h14M12 6H5m7 0h7M5 6l-2.5 6a3.5 3.5 0 0 0 5 0L5 6Zm14 0l-2.5 6a3.5 3.5 0 0 0 5 0L19 6Z"/></svg>ကြီးငယ်</div>
       <div class="tile" data-go="people"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3.5 20c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><path d="M16 5.5a3.5 3.5 0 0 1 0 6.5M17.5 15.3c1.7.7 2.7 2.3 3 4.7"/></svg>လူစာရင်း</div>
-      <div class="tile" data-go="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.07-.4.1-.8.1-1.2Z"/></svg>ဆက်တင်</div>
     </div>
     <div class="total"><div class="tlab">တက်ငွေ</div><div class="tamt"><b id="homeTotal">0</b><span>ကျပ်</span></div></div>
-    <button class="btn" data-go="notice" style="margin-top:10px">ဖော်မြူလာ အသုံးပြုပုံ (Notice)</button>
   </section>
 
   <!-- ထိုးကွက် တင် -->
@@ -94,7 +92,7 @@
 
   <!-- ပေါက်သီး -->
   <section class="sec" id="sec-win">
-    <div class="backrow"><span class="back" data-go="settings">&larr;</span><h2>ပေါက်သီး</h2></div>
+    <div class="backrow"><span class="back" data-go="home">&larr;</span><h2>ပေါက်သီး</h2></div>
     <input class="inp" id="winInput" inputmode="numeric" maxlength="3" placeholder="000" autocomplete="off">
     <button class="btn" id="winBtn">သိမ်းမည်</button>
     <div class="status" id="winStatus"></div>
@@ -102,7 +100,7 @@
 
   <!-- နေ့ချုပ် -->
   <section class="sec" id="sec-daily">
-    <div class="backrow"><span class="back" data-go="settings">&larr;</span><h2>အချုပ်</h2></div>
+    <div class="backrow"><span class="back" data-go="home">&larr;</span><h2>အချုပ်</h2></div>
     <div id="dailyBox"></div>
   </section>
 
@@ -144,7 +142,7 @@
 
   <!-- ဒိုင်ပိတ် -->
   <section class="sec" id="sec-blocked">
-    <div class="backrow"><span class="back" data-go="settings">&larr;</span><h2>ဒိုင်ပိတ် ဂဏန်း</h2></div>
+    <div class="backrow"><span class="back" data-go="home">&larr;</span><h2>ဒိုင်ပိတ် ဂဏန်း</h2></div>
     <div class="frow"><input class="inp" id="blockedInput" placeholder="ဂဏန်း (527, 325 ...)" autocomplete="off"><button class="sbtn" id="blockedAdd">ထည့်</button></div>
     <div class="status" id="blockedStatus"></div>
     <div id="blockedList"></div>
@@ -176,10 +174,7 @@
   <!-- ဆက်တင် -->
   <section class="sec" id="sec-settings">
     <div class="backrow"><span class="back" data-go="home">&larr;</span><h2>ဆက်တင်</h2></div>
-    <div class="setrow"><span>App Version</span><b>Offline v2.50</b></div>
-    <div class="setrow"><span>ပေါက်သီး</span><button class="sbtn" data-go="win">ဖွင့်မည်</button></div>
-    <div class="setrow"><span>အချုပ်</span><button class="sbtn" data-go="daily">ဖွင့်မည်</button></div>
-    <div class="setrow"><span>ဒိုင်ပိတ်</span><button class="sbtn" data-go="blocked">ဖွင့်မည်</button></div>
+    <div class="setrow"><span>App Version</span><b>Offline v2.51</b></div>
     <div class="setrow"><span>ပွဲစဉ်</span><button class="danger" id="closeToggle">ပွဲစဉ် ပိတ်မည်</button></div>
     <div class="setrow"><span>App Reset</span><button class="danger" id="resetBtn">အကုန် ရှင်း</button></div>
   </section>
@@ -253,6 +248,19 @@
 
 </div>
 
+<!-- ဘယ်ဘက် drawer (Pho Dec 22: ဆက်တင် + ဖော်မြူလာ ဘယ်ဘက်မှာ၊ ထိမှပေါ်) -->
+<div class="drawerScrim" id="drawerScrim"></div>
+<aside class="drawer" id="leftDrawer" aria-hidden="true">
+  <div class="drawerHead"><h3>🌟 3D Master Offline</h3><p>v2.51</p></div>
+  <div class="drawerMenu">
+    <div class="drawerItem" data-go="notice"><span>🧮</span><span>ဖော်မြူလာ</span></div>
+    <div class="drawerItem" data-go="win"><span>🎯</span><span>ပေါက်သီး</span></div>
+    <div class="drawerItem" data-go="daily"><span>📅</span><span>အချုပ်</span></div>
+    <div class="drawerItem" data-go="blocked"><span>🚫</span><span>ဒိုင်ပိတ်</span></div>
+    <div class="drawerItem" data-go="settings"><span>⚙️</span><span>ဆက်တင်</span></div>
+  </div>
+</aside>
+
 <!-- Limit dialog -->
 <div class="modal hidden" id="limitModal">
   <div class="mbox">
@@ -307,7 +315,7 @@
 <div id="printArea" aria-hidden="true"></div>
 <!-- All static elements must stay ABOVE these scripts: app.js wires buttons at load time, so anything below never gets listeners (lineMenu buttons were dead, Oct 25). -->
 <script src="parser3d.js?v=49"></script>
-<script src="app.js?v=64"></script>
+<script src="app.js?v=65"></script>
 <div id="gate" class="gate" style="display:none"></div>
 <script src="gate.js"></script>
 

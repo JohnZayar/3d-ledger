@@ -319,3 +319,20 @@ textarea.ta.board { overflow-wrap:anywhere; }
 .vperson{font-weight:800;font-size:17px;color:#7dd3fc;margin:2px 2px 10px}
 table.vt th{border:1px solid #33343a;padding:7px 9px;background:#1e2a3a;color:#7dd3fc;font-size:13.5px;text-align:left}
 table.vt th:last-child{text-align:right}
+
+
+/* v2.51 left drawer (Pho Dec 22: ဆက်တင် + ဖော်မြူလာ ဘယ်ဘက်၊ ထိမှပေါ် —
+   2D Master drawer ပုံစံ). Hidden off-canvas left; ☰ tap slides it in
+   over a backdrop, backdrop/item tap closes. Home keeps 6 tiles only. */
+.drawerBtn{flex:none;background:none;border:none;color:#ececec;width:42px;height:42px;font-size:22px;font-weight:800;cursor:pointer;line-height:1;margin-right:2px}
+.hdr .brand{flex:1}
+.drawerScrim{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:70;opacity:0;pointer-events:none;transition:opacity .22s}
+.drawerScrim.open{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;left:0;bottom:0;width:min(78vw,300px);background:#17181c;border-right:1px solid #3a3325;z-index:71;transform:translateX(-105%);transition:transform .22s ease;box-shadow:8px 0 28px rgba(0,0,0,.5)}
+.drawer.open{transform:translateX(0)}
+.drawerHead{padding:20px 18px 14px;border-bottom:1px solid #3a3325}
+.drawerHead h3{font-size:17px}
+.drawerHead p{font-size:12px;color:#9a9a9a;margin-top:3px}
+.drawerMenu{padding:10px 0}
+.drawerItem{display:flex;align-items:center;gap:14px;padding:14px 20px;font-size:15.5px;font-weight:600;cursor:pointer}
+.drawerItem:active{background:#232429}
