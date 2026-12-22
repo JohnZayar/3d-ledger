@@ -246,3 +246,24 @@ table.vt tr.vtot td:first-child { text-align: left; white-space: nowrap; }
    overflow/cut off right side in preview/badbox/voucher. */
 .prev, #badbox, .vline, .vbatch, .sheetTitle { overflow-wrap:anywhere; word-break:break-all; }
 textarea.ta.board { overflow-wrap:anywhere; }
+
+/* ကြီးငယ် v2.46 (Pho Dec 22, 2D sample): Limit box + လည်ဂျာ|အကျွံ */
+.kyi-limit{display:flex;align-items:center;gap:14px;justify-content:center;background:#1d2b2e;border:1px solid #2e4a4f;border-radius:999px;padding:8px 18px;margin:4px auto 12px;max-width:340px;color:#9a9a9a;font-weight:700}
+.kyi-limit input{background:transparent;border:0;outline:0;color:#4fc3e8;font-size:26px;font-weight:800;width:140px;text-align:center}
+.kyi-split{display:flex;gap:8px;align-items:stretch}
+.kyi-half{flex:1 1 0;min-width:0;background:#1e1d20;border:1px solid #49402c;border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.kyi-head{text-align:center;font-size:19px;font-weight:800;padding:9px 4px;border-bottom:1px solid #3a3b41}
+.kyi-half.ledger .kyi-head{color:#7ee2a0}.kyi-half.over .kyi-head{color:#ff7a7a}
+.kyi-scroll{overflow-y:auto;max-height:52vh;flex:1}
+.kyi-scroll table{width:100%;border-collapse:collapse;font-size:15px}
+.kyi-scroll th{color:#4fc3e8;text-align:left;padding:6px 10px;border-bottom:1px dashed #3a3b41;position:sticky;top:0;background:#1e1d20}
+.kyi-scroll th:last-child,.kyi-scroll td:last-child{text-align:right}
+.kyi-scroll td{padding:6px 10px;border-bottom:1px dashed #2c2d33}
+.kyi-half.ledger td:last-child{color:#7ee2a0;font-weight:700}
+.kyi-half.over td:last-child{color:#ff7a7a;font-weight:700}
+.kyi-foot{border-top:1px solid #3a3b41;padding:9px 10px}
+.kyi-trow{display:flex;justify-content:space-between;font-weight:800;color:#d9b83c;font-size:15px;margin-bottom:5px}
+.kyi-trow span:first-child{color:#ececec}
+.kyi-actions{display:flex;gap:6px;margin-top:7px}
+.kyi-actions button{flex:1;background:#2e2b23;border:1px solid #7d683a;color:#d9b83c;border-radius:10px;padding:10px 2px;font-weight:800;font-size:14px;cursor:pointer}
+.kyi-actions button.deduct{background:#3a2326;border-color:#8a3a42;color:#ff9a9a}

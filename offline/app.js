@@ -2090,6 +2090,94 @@ function scanSpdPost(blob,app,headers,onRetry){
   window.confirmOverDeduct = confirmOverDeduct; // harness + console
   window.dismissOverConfirm = dismissOverConfirm; // harness + console
 
+
+  /* ---------- ကြီးငယ် (Pho Dec 22, 2D sample) ----------
+   * Limit box + လည်ဂျာ | အကျွံ 2 panes. Net = bettors - akan
+   * (totalsByNumber). လည်ဂျာ capped at Limit, အကျွံ = excess.
+   * Both amount desc, ties number asc; Limit 0: လည်ဂျာ sequential
+   * 000-999 complete. Typing Limit re-splits live (blank = 0);
+   * a positive value saves as the session Limit on change. */
+  var kyiLimit = null; // null = follow sess().limit
+  function kyiSplit() {
+    var limit = (kyiLimit == null) ? (sess().limit || 0) : kyiLimit;
+    var totals = totalsByNumber(), ledger = [], over = [];
+    for (var i = 0; i < 1000; i++) {
+      var n = String(i).padStart(3, '0'), net = totals[n] || 0;
+      ledger.push({ n: n, a: net > limit ? limit : net });
+      over.push({ n: n, a: net > limit ? net - limit : 0 });
+    }
+    return { limit: limit, ledger: ledger, over: over };
+  }
+  function kyiOrdered(list, which, limit) {
+    if (which === 'ledger' && !limit) return list;
+    return list.filter(function (r) { return r.a !== 0; })
+      .slice().sort(function (x, y) { return (y.a - x.a) || (x.n < y.n ? -1 : 1); });
+  }
+  function kyiTotal(list) {
+    return list.filter(function (r) { return r.a !== 0; })
+      .reduce(function (x, r) { return x + r.a; }, 0);
+  }
+  function kyiHalf(cls, title, list, act, limit) {
+    var total = kyiTotal(list);
+    var boxes = limit ? (total / limit).toFixed(1) : '0';
+    return '<div class="kyi-half ' + cls + '"><div class="kyi-head">' + title + '</div>' +
+      '<div class="kyi-scroll"><table><tr><th>ဂဏန်း</th><th>ပမာဏ</th></tr>' +
+      kyiOrdered(list, act, limit).map(function (r) {
+        return '<tr><td>' + r.n + '</td><td>' + (r.a !== 0 ? fmt(r.a) : '') + '</td></tr>';
+      }).join('') + '</table></div>' +
+      '<div class="kyi-foot"><div class="kyi-trow"><span>TOTAL</span><span>' + fmt(total) + '</span></div>' +
+      (act === 'over' ? '' : '<div class="kyi-trow"><span>အကွက်ရေ</span><span>' + boxes + ' ကွက်</span></div>') +
+      '<div class="kyi-actions">' +
+      '<button type="button" data-kyiact="copy-' + act + '">Copy</button>' +
+      '<button type="button" data-kyiact="share-' + act + '">' + (act === 'over' ? 'တင်' : 'Share') + '</button>' +
+      (act === 'over' ? '<button type="button" class="deduct" data-kyiact="deduct-over">နှုတ်</button>' : '') +
+      '</div></div></div>';
+  }
+  function renderKyingal() {
+    var inp = $('kyiLimit'), box = $('kyiSplit');
+    if (!inp || !box) return;
+    var sp = kyiSplit();
+    if (document.activeElement !== inp) inp.value = sp.limit;
+    box.innerHTML = kyiHalf('ledger', 'လည်ဂျာ', sp.ledger, 'ledger', sp.limit) +
+      kyiHalf('over', 'အကျွံ', sp.over, 'over', sp.limit);
+  }
+  function kyiText(which) {
+    var sp = kyiSplit();
+    var list = kyiOrdered(sp[which], which, sp.limit);
+    if (which === 'over') // bookie paste form, same as အကျွံ Copy
+      return list.map(function (r) { return r.n + '=' + r.a; }).join('\n');
+    var total = kyiTotal(sp.ledger);
+    return [fmtDate(sess().date), 'လည်ဂျာ · Limit ' + sp.limit]
+      .concat(list.map(function (r) { return r.n + ' = ' + r.a; }))
+      .concat(['TOTAL ' + total, 'အကွက်ရေ ' + (sp.limit ? (total / sp.limit).toFixed(1) : '0')]).join('\n');
+  }
+  var kyiInp = $('kyiLimit');
+  if (kyiInp) {
+    kyiInp.addEventListener('input', function () {
+      kyiLimit = Number(normNum(kyiInp.value)) || 0; // blank = 0
+      renderKyingal();
+    });
+    kyiInp.addEventListener('change', function () {
+      if (kyiLimit > 0) { sess().limit = kyiLimit; save(); }
+      kyiLimit = null; render();
+    });
+    kyiInp.addEventListener('keydown', function (e) { if (e.key === 'Enter') kyiInp.blur(); });
+  }
+  var kyiBox = $('kyiSplit');
+  if (kyiBox) kyiBox.addEventListener('click', function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest('[data-kyiact]') : null;
+    if (!btn) return;
+    var parts = btn.getAttribute('data-kyiact').split('-');
+    if (parts[0] === 'deduct') { go('over'); return; } // existing akan picker + confirm deduct
+    var text = kyiText(parts[1]);
+    if (!text) { $('kyiStatus').textContent = 'စာရင်း မရှိသေးပါ'; return; }
+    if (parts[0] === 'copy') copyVoucherText(text, btn);
+    else shareTextBest(parts[1] === 'over' ? fmtDate(sess().date) + '\n' + text : text,
+      parts[1] === 'over' ? 'အကျွံ' : 'လည်ဂျာ', btn);
+  });
+  window.kyiSplit = kyiSplit; // harness + console
+  window.renderKyingal = renderKyingal;
+
   /* ---------- settings ---------- */
   $('resetBtn').addEventListener('click', function () {
     if (!confirm('အကုန် ရှင်းမလား?')) return;
@@ -2107,6 +2195,7 @@ function scanSpdPost(blob,app,headers,onRetry){
     renderDaily();
     renderVoucher();
     renderOver();
+    renderKyingal();
     renderBlocked();
     renderCloseToggle();
     parseBoard();
