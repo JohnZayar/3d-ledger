@@ -176,9 +176,9 @@
   var AKAN_ORANGE = '#fb923c';
   function _personPick(which) {
     return {
-      sel: $(which === 'entry' ? 'entryPerson' : which === 'voucher' ? 'voucherPerson' : 'overBookie'),
-      field: $(which === 'entry' ? 'entryPersonField' : which === 'voucher' ? 'voucherPersonField' : 'overBookieField'),
-      panel: $(which === 'entry' ? 'entryPersonPanel' : which === 'voucher' ? 'voucherPersonPanel' : 'overBookiePanel')
+      sel: $(which === 'entry' ? 'entryPerson' : 'overBookie'),
+      field: $(which === 'entry' ? 'entryPersonField' : 'overBookieField'),
+      panel: $(which === 'entry' ? 'entryPersonPanel' : 'overBookiePanel')
     };
   }
   function personFieldPlaceholder(which) {
@@ -210,7 +210,7 @@
     p.panel.innerHTML = html;
   }
   function hidePersonPanels() {
-    ['entry', 'voucher', 'over'].forEach(function (w) {
+    ['entry', 'over'].forEach(function (w) {
       var p = _personPick(w);
       if (p.panel) p.panel.style.display = 'none';
     });
@@ -239,16 +239,13 @@
     var opts = vis.map(function (p) {
       return '<option value="' + p.id + '"' + (p.role === 'akan' ? ' data-akan="1" style="color:#fb923c"' : '') + '>' + esc(p.name) + (p.role === 'akan' ? ' (အကန်)' : '') + '</option>';
     }).join('');
-    var ep = $('entryPerson'), vp = $('voucherPerson');
-    var keepE = ep.value, keepV = vp.value;
+    var ep = $('entryPerson');
+    var keepE = ep.value;
     ep.innerHTML = (vis.length ? opts : '<option value="">—</option>') + '<option value="__new__">+ လူသစ်…</option>';
     if (keepE && (keepE === '__new__' || person(keepE))) ep.value = keepE;
     if (ep.value === '__new__') entryNewPersonShow(true); else entryNewPersonShow(false);
-    vp.innerHTML = vis.length ? opts : '<option value="">—</option>';
-    if (keepV && person(keepV)) vp.value = keepV;
     hidePersonPanels(); // v2.26: panels are transient — a re-render closes them
     syncPersonField('entry');
-    syncPersonField('voucher');
     // v2.20 (Pho Dec 9 21:15–21:23): over-limit hedge — the bookie is picked
     // from the app's own akan names only, never typed free. Rebuilt on
     // every render so a newly added akan person appears at once; the
@@ -284,9 +281,8 @@
   // v2.26: wire the three picker buttons + panel row picks (once at boot).
   // A tap anywhere outside a picker wrap closes all panels.
   on('entryPersonField', 'click', function () { togglePersonPanel('entry'); });
-  on('voucherPersonField', 'click', function () { togglePersonPanel('voucher'); });
   on('overBookieField', 'click', function () { togglePersonPanel('over'); });
-  ['entry', 'voucher', 'over'].forEach(function (w) {
+  ['entry', 'over'].forEach(function (w) {
     var p = _personPick(w);
     if (p.panel) p.panel.addEventListener('click', function (e) {
       var r = e.target && e.target.closest ? e.target.closest('.prow2') : null;
@@ -1422,6 +1418,70 @@ function scanSpdPost(blob,app,headers,onRetry){
   /* ---------- vouchers ---------- */
   /* ---------- voucher copy (Pho Oct 31): Copy on a NO row copies that NO batch ---------- */
   var vcopyTexts = {};
+  /* v2.50 (Pho Dec 22 18:26): voucher Copy lines in equals form —
+     '253.3000' copies as '253=3000', NOT '253.3000 3,000' (the trailing
+     duplicated line total confused other bookies when pasted). No
+     (count), no thousands comma in the amount. The candidate line is
+     only used if parser v39 re-parses it to EXACTLY the saved records
+     (same numbers, same per-kwet amounts, same order, duplicates
+     kept); otherwise the line as entered is copied without the old
+     trailing total (reverse/split/ဒဲ့ forms, where '=' would change
+     the meaning), and if even that does not re-parse (bare inherited
+     line, blank formula) it expands to one 'number=amount' per record.
+     Share text reuses vcopyTexts, so it inherits this; the Share
+     receipt image and Print keep their grid rows unchanged. */
+  function voucherCopyLine(lineRecs) {
+    var formula = String((lineRecs[0] && lineRecs[0].formula) || '').trim();
+    function exact(text) {
+      if (!text) return false;
+      var r;
+      try { r = parseLine(text); } catch (e) { return false; }
+      return !!(r && r.ok && r.items && r.items.length === lineRecs.length &&
+        r.items.every(function (it, i) {
+          return it.number === lineRecs[i].number && it.amount === lineRecs[i].amount;
+        }));
+    }
+    var cands = [];
+    function add(t) { if (t && cands.indexOf(t) < 0) cands.push(t); }
+    var uniform = lineRecs.every(function (r) { return r.amount === lineRecs[0].amount; });
+    if (uniform && formula) {
+      var A = lineRecs[0].amount;
+      var excl = '', core = formula;
+      var xm = core.match(/\{-[^{}]*\}\s*$/);
+      if (xm) { excl = xm[0].trim(); core = core.slice(0, xm.index).trim(); }
+      core = core.replace(/\s*(?:\/-|ကျပ်)\s*$/, '');
+      var bur = function (s) {
+        return String(s).split('').map(function (c) {
+          return (c >= '0' && c <= '9') ? BUR[Number(c)] : c;
+        }).join('');
+      };
+      var variants = [String(A), fmt(A), bur(A), bur(fmt(A))]
+        .filter(function (v, i, a) { return a.indexOf(v) === i; })
+        .sort(function (a, b) { return b.length - a.length; });
+      variants.forEach(function (v) {
+        if (core.slice(-v.length) !== v) return;
+        var rawBase = core.slice(0, core.length - v.length);
+        var base = rawBase.replace(/[\s.,~\/_*'"\-•`´;=()\[\]{}]+$/, '');
+        if (base) add(base + '=' + A + excl);
+        var baseR = base.replace(/(?:r|R|@|အာ)$/, '')
+          .replace(/[\s.,~\/_*'"\-•`´;=()\[\]{}]+$/, '');
+        if (baseR && baseR !== base) add(baseR + '=' + A + excl);
+        // Reverse form kept as reverse (no comma): '123r3,000' -> '123r3000'.
+        var markerBase = rawBase.replace(/\s+$/, '');
+        if (/(?:r|R|@|အာ|\*\*?)$/.test(markerBase)) add(markerBase + A + excl);
+      });
+      // Bare inherited line ('100' straight / '864' perms, amount only
+      // in the records) and အကျွံ-deduct records (formula = number).
+      if (/^[0-9၀-၉]{3}$/.test(formula)) {
+        add(formula + '=' + A);
+        add(formula + 'r' + A);
+      }
+    }
+    add(formula);
+    for (var i = 0; i < cands.length; i++) if (exact(cands[i])) return cands[i];
+    return lineRecs.map(function (r) { return r.number + '=' + r.amount; }).join('\n');
+  }
+  window.voucherCopyLine = voucherCopyLine; // harness + console
   function copyVoucherText(text, btn) {
     var old = btn ? btn.textContent : '';
     function done(ok) {
@@ -1443,8 +1503,7 @@ function scanSpdPost(blob,app,headers,onRetry){
       navigator.clipboard.writeText(text).then(function () { done(true); }, function () { fallback(); });
     } else fallback();
   }
-  $('voucherPerson').addEventListener('change', renderVoucher);
-  $('voucherPerson').addEventListener('change', function () { syncPersonField('voucher'); });
+  var voucherNavPid = null, voucherNavSess = null; // v2.49 per-person file list, no dropdown
 
   /* ---------- voucher share / print (v2.14, Pho Dec 9: same as
      2D Agent Offline v1.0.17 / Football Ledger v2.64) ----------
@@ -1613,15 +1672,45 @@ function scanSpdPost(blob,app,headers,onRetry){
   window.shareTextBest = shareTextBest; // harness + console
   window.buildVoucherReceiptModel = buildVoucherReceiptModel; // harness + console
   window.shareVoucherBatch = shareVoucherBatch; // harness + console
+  window.renderVoucher = renderVoucher; // harness + console
   window.printVoucherBatch = printVoucherBatch; // harness + console
   function renderVoucher() {
     var s = sess();
-    var vtset = toteSetOf(s);
-    var pid = $('voucherPerson').value;
     var box = $('voucherBox');
-    if (!pid) { box.innerHTML = '<div class="empty">လူ မရှိသေး</div>'; return; }
-    var recs = sessRecords().filter(function (r) { return r.personId === pid; });
-    if (!recs.length) { box.innerHTML = '<div class="empty">စာရင်း မရှိသေး</div>'; return; }
+    if (!box) return;
+    if (voucherNavSess !== s.id) { voucherNavPid = null; voucherNavSess = s.id; }
+    var recsAll = sessRecords();
+    // Level 1: per-person file cards (2D sample, Pho Dec 22) — only
+    // people with records this session, akan orange at very bottom.
+    var cur = voucherNavPid ? person(voucherNavPid) : null;
+    var curRecs = cur ? recsAll.filter(function (r) { return r.personId === cur.id; }) : [];
+    if (!cur || !curRecs.length) {
+      voucherNavPid = null;
+      var files = sortedPeople().map(function (p) {
+        var rs = recsAll.filter(function (r) { return r.personId === p.id; });
+        if (!rs.length) return '';
+        var nos = {}; rs.forEach(function (r) { nos[r.batchNo] = 1; });
+        var total = rs.reduce(function (a, r) { return a + r.amount; }, 0);
+        var pct = Number(p.commission) || 0;
+        var comm = Math.round(total * pct / 100);
+        return '<button type="button" class="vfile" data-vpid="' + esc(p.id) + '">' +
+          '<span class="vfile-head"><span class="vfile-name' + (p.role === 'akan' ? ' akan' : '') + '">' + esc(p.name) + (p.role === 'akan' ? ' (အကန်)' : '') + '</span>' +
+          '<span class="vfile-count">ဘောက်ချာ ' + Object.keys(nos).length + ' စောင်</span></span>' +
+          '<span class="vfile-nums">' +
+          '<span><small>တက်ငွေ</small><b>' + fmt(total) + '</b></span>' +
+          '<span><small>ကော် ' + pct + '%</small><b>' + fmt(comm) + '</b></span>' +
+          '<span><small>ကျန်ငွေ</small><b>' + fmt(total - comm) + '</b></span></span></button>';
+      }).join('');
+      box.innerHTML = files || '<div class="empty">စာရင်း မရှိသေး</div>';
+      box.querySelectorAll('.vfile').forEach(function (btn) {
+        btn.addEventListener('click', function () { voucherNavPid = btn.getAttribute('data-vpid'); renderVoucher(); });
+      });
+      return;
+    }
+    // Level 2: this person's file — name card, NO batches, Copy pill,
+    // ဂဏန်း/ပမာဏ grid, Total row Share/Print (2D sample).
+    var vtset = toteSetOf(s);
+    var recs = curRecs;
     var bmap = {};
     recs.forEach(function (r) { (bmap[r.batchNo] = bmap[r.batchNo] || []).push(r); });
     var batches = [];
@@ -1634,55 +1723,46 @@ function scanSpdPost(blob,app,headers,onRetry){
       });
       batches.push({ no: bn, lines: lines });
     });
-    var html = '';
+    var html = '<button type="button" class="vback" id="voucherBack">‹ ' + esc(cur.name) + ' ဘောက်ချာများ</button>' +
+      '<div class="vperson' + (cur.role === 'akan' ? ' akan' : '') + '">' + esc(cur.name) + (cur.role === 'akan' ? ' (အကန်)' : '') + '</div>';
     batches.forEach(function (b) {
-      var body = '', total = 0, tlines = [];
+      var key = cur.id + ':' + b.no;
+      var body = '<thead><tr><th>ဂဏန်း</th><th>ပမာဏ</th></tr></thead><tbody>', total = 0, tlines = [];
       b.lines.forEach(function (lineRecs, li) {
         var lt = lineRecs.reduce(function (a, r) { return a + r.amount; }, 0);
         total += lt;
+        var multi = lineRecs[0].isFormula || lineRecs.length > 1;
         var label = esc(lineRecs[0].formula);
-        if (lineRecs[0].isFormula || lineRecs.length > 1) label += ' (' + lineRecs.length + ')';
-        var tlabel = lineRecs[0].formula;
-        if (lineRecs[0].isFormula || lineRecs.length > 1) tlabel += ' (' + lineRecs.length + ')';
-        tlines.push(tlabel + ' ' + fmt(lt));
+        var amt = (multi ? '(' + lineRecs.length + ') ' : '') + fmt(lt);
+        tlines.push(voucherCopyLine(lineRecs)); // v2.50 equals form, no (count)/total duplicate
         var xid = 'x' + b.no + '-' + li;
         var rowCls = 'vline';
         if (s.winning && lineRecs.some(function (r) { return r.number === s.winning; })) rowCls += ' vwin';
         else if (vtset && lineRecs.some(function (r) { return vtset[r.number]; })) rowCls += ' vtote';
         body += '<tr class="' + rowCls + '" data-x="' + xid + '" data-line="' + lineRecs[0].lineId + '"><td class="frm">' + label + '</td>' +
-          '<td class="amt">' + fmt(lt) + '</td></tr>';
+          '<td class="amt">' + amt + '</td></tr>';
         var chips = lineRecs.map(function (r) {
           var cc = (s.winning && r.number === s.winning) ? ' class="w"' : (vtset && vtset[r.number]) ? ' class="t"' : '';
           return '<span' + cc + '>' + r.number + ' · ' + fmt(r.amount) + '</span>';
         }).join('');
         body += '<tr id="' + xid + '" style="display:none"><td class="xpand" colspan="2"><div class="xgrid">' + chips + '</div></td></tr>';
       });
-      body += '<tr class="vtot"><td><span class="vbtns vbtns-total"><button class="vbtn vshare" data-no="' + b.no + '" aria-label="မျှဝေမည်" title="မျှဝေမည်">📤</button><button class="vbtn vprint" data-no="' + b.no + '" aria-label="ပုံနှိပ်မည်" title="ပုံနှိပ်မည်">🖨️</button></span></td><td class="amt">Total ' + fmt(total) + '</td></tr>';
-      vcopyTexts[b.no] = ($('voucherPerson').selectedOptions[0] ? $('voucherPerson').selectedOptions[0].textContent : '') + '\n' + (s.date || '') + '\nNO ' + b.no + '\n' + tlines.join('\n') + '\nTotal ' + fmt(total);
-      // v2.14 share/print model: one group per typed line, expanded to
-      // per-number rows in stored (pair) order, group by group.
-      vshareModels[b.no] = {
-        person: ($('voucherPerson').selectedOptions[0] ? $('voucherPerson').selectedOptions[0].textContent : ''),
-        date: s.date || '', no: b.no, total: fmt(total),
+      body += '<tr class="vtot"><td><span class="vbtns vbtns-total"><button class="vbtn vshare" data-no="' + key + '" aria-label="မျှဝေမည်" title="မျှဝေမည်">📤</button><button class="vbtn vprint" data-no="' + key + '" aria-label="ပုံနှိပ်မည်" title="ပုံနှိပ်မည်">🖨️</button></span></td><td class="amt">Total ' + fmt(total) + '</td></tr></tbody>';
+      vcopyTexts[key] = cur.name + '\n' + (s.date || '') + '\nNO ' + b.no + '\n' + tlines.join('\n') + '\nTotal ' + fmt(total);
+      vshareModels[key] = {
+        person: cur.name, date: s.date || '', no: b.no, total: fmt(total),
         groups: b.lines.map(function (lineRecs) {
           var lb = lineRecs[0].formula;
           if (lineRecs[0].isFormula || lineRecs.length > 1) lb += ' (' + lineRecs.length + ')';
           return { label: lb, rows: lineRecs.map(function (r) { return { num: r.number, amt: fmt(r.amount) }; }) };
         })
       };
-      // v2.18 (Pho Dec 9 13:57, from his 3D screenshot — FINAL model, do it
-      // all like this): EACH voucher has (1) a HEADER: "NO n" + a "Copy"
-      // TEXT button (gold pill, top right; Copy lives ONLY here, "မပြင်ဘူး"
-      // — don't change it); (2) a TOTAL row: LEFT cell = Share + Print
-      // icons ONLY (no text, NO Copy icon), RIGHT cell = "Total {amount}".
-      // Supersedes v2.17 (3 icons in the Total row's left cell — built,
-      // NEVER deployed) and v2.16 (icons in the amount cell, wrapped below
-      // the amount on his phone). Total-row icons are icon-only, no text;
-      // labels kept as aria-label/title only.
-      html += '<div class="vbatch"><div class="vhead"><span>NO ' + b.no + '</span><button class="vbtn vcopy vcopy-head" data-no="' + b.no + '" aria-label="Copy" title="Copy">Copy</button></div>' +
+      html += '<div class="vbatch"><div class="vhead"><span>NO ' + b.no + '</span><button class="vbtn vcopy vcopy-head" data-no="' + key + '" aria-label="Copy" title="Copy">Copy</button></div>' +
         '<table class="vt">' + body + '</table></div>';
     });
     box.innerHTML = html;
+    var back = $('voucherBack');
+    if (back) back.addEventListener('click', function () { voucherNavPid = null; renderVoucher(); });
     box.querySelectorAll('.vcopy').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var t = vcopyTexts[btn.getAttribute('data-no')];
@@ -1701,7 +1781,6 @@ function scanSpdPost(blob,app,headers,onRetry){
         var x = document.getElementById(tr.getAttribute('data-x'));
         if (x) x.style.display = x.style.display === 'none' ? 'table-row' : 'none';
       });
-      // Long-press (Pho Oct 22): action menu - edit / delete this line.
       var timer = null;
       tr.addEventListener('pointerdown', function () {
         timer = setTimeout(function () {
@@ -1948,6 +2027,7 @@ function scanSpdPost(blob,app,headers,onRetry){
     chunks.forEach(function (c, ci) {
       html += '<div class="btnrow" style="align-items:center;margin-top:12px">' +
         '<div style="flex:1 1 0;font-weight:700">အစောင် ' + (ci + 1) + ' · ' + (start + 1) + '–' + (start + c.length) + '</div>' +
+        '<button class="btn overChunkCopy" data-ci="' + ci + '" style="flex:0 0 auto;padding:11px 18px">Copy</button>' +
         '<button class="btn overChunkShare" data-ci="' + ci + '" style="flex:0 0 auto;padding:11px 18px">Share</button></div>' +
         overTableHtml(c);
       start += c.length;
@@ -1971,27 +2051,31 @@ function scanSpdPost(blob,app,headers,onRetry){
     // စုစုပေါင်း column is GONE from the over table: number + excess only
     // ("စုစုပေါင်းမပြဘူးဖြုတ်မယ် ဂဏန်းငွေပဲပြမယ်", Pho Dec 9 21:27).
     var chunkHtml = renderOverChunks(rows);
-    $('overShareBtn').style.display = chunkHtml ? 'none' : '';
+    // v2.48 (Pho Dec 22): Copy per အစောင် beside Share; bottom whole-list
+    // Copy removed in chunk mode (it copied ALL rows, not the sheet).
+    $('overBtnRow').style.display = chunkHtml ? 'none' : 'flex';
     if (chunkHtml) { $('overBox').innerHTML = chunkHtml; bindChunkShares(); return; }
     $('overBox').innerHTML = overTableHtml(rows);
   }
-  $('overCopyBtn').addEventListener('click', function () {
-    if (!overLines) return;
+  function copyOverRows(rows) {
+    var lines = rows.map(function (r) { return r.n + '=' + r.excess; }).join('\n');
+    if (!lines) return;
     var ta = $('overText');
-    ta.value = overLines;
+    ta.value = lines;
     ta.style.display = 'block';
     ta.focus();
     ta.select();
     try { ta.setSelectionRange(0, ta.value.length); } catch (e) {}
     function done(ok) { $('overStatus').textContent = ok ? 'Copy ပြီး' : 'အပေါ်က စာကို ရွေး copy ပါ'; }
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(overLines).then(function () { done(true); }, function () {
+      navigator.clipboard.writeText(lines).then(function () { done(true); }, function () {
         try { done(document.execCommand('copy')); } catch (e) { done(false); }
       });
     } else {
       try { done(document.execCommand('copy')); } catch (e) { done(false); }
     }
-  });
+  }
+  $('overCopyBtn').addEventListener('click', function () { copyOverRows(overRows()); });
   // v2.20 (Pho Dec 9 21:15–21:23): send the over-limit list to the hedge
   // bookie, then confirm on THIS same over screen before the ledger
   // deducts (option B). Nothing is created until ✅ နှုတ်မယ် is tapped,
@@ -2014,6 +2098,13 @@ function scanSpdPost(blob,app,headers,onRetry){
   function showOverConfirm() { $('overConfirmBar').style.display = 'block'; }
   function hideOverConfirm() { $('overConfirmBar').style.display = 'none'; }
   function bindChunkShares() {
+    document.querySelectorAll('.overChunkCopy').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var chunks = overChunks(overRows());
+        if (!chunks) return;
+        copyOverRows(chunks[Number(b.getAttribute('data-ci'))]);
+      });
+    });
     document.querySelectorAll('.overChunkShare').forEach(function (b) {
       b.addEventListener('click', function () {
         var chunks = overChunks(overRows());

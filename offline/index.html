@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>3D Master</title>
-<link rel="stylesheet" href="style.css?v=46">
+<link rel="stylesheet" href="style.css?v=47">
 </head>
 <body>
 <div class="app">
@@ -109,7 +109,6 @@
   <!-- ဘောက်ချာ -->
   <section class="sec" id="sec-voucher">
     <div class="backrow"><span class="back" data-go="home">&larr;</span><h2>ဘောက်ချာ</h2></div>
-    <div class="pwrap" id="voucherPersonWrap"><select class="inp" id="voucherPerson" hidden autocomplete="off"></select><button type="button" class="pfield" id="voucherPersonField">— ▾</button><div class="ppanel" id="voucherPersonPanel" style="display:none"></div></div>
     <div id="voucherBox"></div>
   </section>
 
@@ -126,8 +125,8 @@
     </div>
     <div id="overBox"></div>
     <div class="btnrow" id="overBtnRow" style="display:none">
-      <button class="btn" id="overCopyBtn">Copy အကျွံ</button>
-      <button class="btn" id="overShareBtn">Share အကျွံ</button>
+      <button class="btn" id="overCopyBtn">Copy</button>
+      <button class="btn" id="overShareBtn">Share</button>
     </div>
     <!-- v2.20: confirm bar — shown on THIS same over screen right after the
          share is invoked (Pho Dec 9 21:23: "အတည်ပြုကဘယ်မှာပြန်လုပ်ရမှာလဲ").
@@ -177,7 +176,7 @@
   <!-- ဆက်တင် -->
   <section class="sec" id="sec-settings">
     <div class="backrow"><span class="back" data-go="home">&larr;</span><h2>ဆက်တင်</h2></div>
-    <div class="setrow"><span>App Version</span><b>Offline v2.47</b></div>
+    <div class="setrow"><span>App Version</span><b>Offline v2.50</b></div>
     <div class="setrow"><span>ပေါက်သီး</span><button class="sbtn" data-go="win">ဖွင့်မည်</button></div>
     <div class="setrow"><span>အချုပ်</span><button class="sbtn" data-go="daily">ဖွင့်မည်</button></div>
     <div class="setrow"><span>ဒိုင်ပိတ်</span><button class="sbtn" data-go="blocked">ဖွင့်မည်</button></div>
@@ -308,7 +307,7 @@
 <div id="printArea" aria-hidden="true"></div>
 <!-- All static elements must stay ABOVE these scripts: app.js wires buttons at load time, so anything below never gets listeners (lineMenu buttons were dead, Oct 25). -->
 <script src="parser3d.js?v=49"></script>
-<script src="app.js?v=61"></script>
+<script src="app.js?v=64"></script>
 <div id="gate" class="gate" style="display:none"></div>
 <script src="gate.js"></script>
 
