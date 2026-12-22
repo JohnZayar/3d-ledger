@@ -194,3 +194,40 @@ table.vt tr.vtote td.frm { color: #cdd2d9; }
    overflow/cut off right side in preview/badbox/voucher. */
 .prev, #badbox, .vline, .vbatch, .sheetTitle { overflow-wrap:anywhere; word-break:break-all; }
 textarea.ta.board { overflow-wrap:anywhere; }
+
+/* v60 voucher file cards (Master v100 / Offline v2.51 style) */
+.vhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.vhead .vcopy-head { background: linear-gradient(150deg, #ecc95a, #c39b27); color: #17181c; border: none; border-radius: 20px; padding: 5px 14px; font-size: 13px; font-weight: 800; cursor: pointer; flex: none; }
+.vhead .vcopy-head:active { background: #c9a227; }
+table.vt tr.vtot td:first-child { text-align: left; white-space: nowrap; }
+.vbtns-total { display: inline-flex; gap: 6px; vertical-align: middle; }
+.vbtns-total .vbtn { width: 34px; height: 30px; flex: none; background: #3a3b41; color: #ffd970; border: 1px solid #55565e; border-radius: 6px; padding: 0; font-size: 22px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.vbtns-total .vbtn:active { background: #c9a227; color: #17181c; }
+.vfile{display:block;width:100%;text-align:left;background:#232429;border:1px solid #3a3b41;border-radius:12px;padding:10px 12px;margin-bottom:9px;color:#ececec;cursor:pointer}
+.vfile-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.vfile-name{font-weight:800;font-size:15.5px}.vfile-name.akan,.vperson.akan{color:#fb923c}
+.vfile-count{flex:none;border:1px solid #c9a227;color:#e8c84a;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
+.vfile-nums{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px}
+.vfile-nums span{display:flex;flex-direction:column}.vfile-nums small{color:#9a9a9a;font-size:11.5px}.vfile-nums b{font-size:14.5px}
+.vback{background:#232429;border:1px solid #3a3b41;color:#ececec;border-radius:10px;padding:8px 12px;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:10px}
+.vperson{font-weight:800;font-size:17px;color:#7dd3fc;margin:2px 2px 10px}
+table.vt th{border:1px solid #33343a;padding:7px 9px;background:#1e2a3a;color:#7dd3fc;font-size:13.5px;text-align:left}
+table.vt th:last-child{text-align:right}
+table.vt td{width:50%}table.vt td.amt{width:50%}
+#printArea { display: none; }
+@media print {
+  body { background: #fff !important; color: #000 !important; }
+  body > *:not(#printArea) { display: none !important; }
+  #printArea { display: block !important; }
+  .print-receipt { font-family: ui-monospace, Menlo, Consolas, monospace; color: #000; max-width: 320px; margin: 0 auto; padding: 8px; font-size: 14px; line-height: 1.9; }
+  .pr-title { font-size: 20px; font-weight: 800; text-align: center; }
+  .pr-sub { text-align: center; font-size: 13px; }
+  .pr-line { border-top: 2px dashed #000; margin: 8px 0; }
+  .pr-player { font-size: 16px; font-weight: 800; margin-top: 6px; }
+  .pr-batch { font-size: 13px; font-weight: 700; margin-top: 4px; color: #333; }
+  .pr-table { width: 100%; border-collapse: collapse; margin: 4px 0 8px; font-size: 13px; color: #000; }
+  .pr-table th, .pr-table td { border: 1px solid #000; padding: 4px 8px; text-align: center; }
+  .pr-table thead th { font-weight: 800; background: #eee; }
+  .pr-total { display: flex; justify-content: space-between; font-size: 16px; font-weight: 800; }
+}
+

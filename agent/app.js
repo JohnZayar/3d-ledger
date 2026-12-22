@@ -12,6 +12,7 @@
   'use strict';
   var LS_KEY = '3dAgentV1';
   var parseLine = window.Parser3D.parseLine;
+  var BUR = ['၀','၁','၂','၃','၄','၅','၆','၇','၈','၉'];
 
   /* ---------- state ---------- */
   function todayISO() {
@@ -306,14 +307,12 @@
     var opts = agentVisiblePeople().map(function (p) {
       return '<option value="' + p.id + '">' + esc(p.name) + '</option>';
     }).join('');
-    var ep = $('entryPerson'), vp = $('voucherPerson');
-    var keepE = ep.value, keepV = vp.value;
+    var ep = $('entryPerson');
+    var keepE = ep.value;
     ep.innerHTML = opts + '<option value="__new__">+ လူသစ်…</option>';
     if (keepE && (keepE === '__new__' || person(keepE))) ep.value = keepE;
     if (ep.value === '__new__') entryNewPersonShow(true); else entryNewPersonShow(false);
     renderEntryPersonPanel();
-    vp.innerHTML = state.people.length ? opts : '<option value="">—</option>';
-    if (keepV && person(keepV)) vp.value = keepV;
     $('peopleList').innerHTML = agentVisiblePeople().map(function (p) {
       return '<div class="prow" data-pid="' + p.id + '"><span class="nm">' + esc(p.name) + '</span>' +
         '<span>အဆ ' + esc(fmt(p.payout)) + (p.tote ? '-' + esc(fmt(p.tote)) : '') + '</span><span>ကော် ' + esc(fmt(p.commission)) + '%</span>' + '</div>';
@@ -1352,6 +1351,58 @@ function scanSpdPost(blob,app,headers,onRetry){
   /* ---------- vouchers ---------- */
   /* ---------- voucher copy (Pho Oct 31): Copy on a NO row copies that NO batch ---------- */
   var vcopyTexts = {};
+  function voucherCopyLine(lineRecs) {
+    var formula = String((lineRecs[0] && lineRecs[0].formula) || '').trim();
+    function exact(text) {
+      if (!text) return false;
+      var r;
+      try { r = parseLine(text); } catch (e) { return false; }
+      return !!(r && r.ok && r.items && r.items.length === lineRecs.length &&
+        r.items.every(function (it, i) {
+          return it.number === lineRecs[i].number && it.amount === lineRecs[i].amount;
+        }));
+    }
+    var cands = [];
+    function add(t) { if (t && cands.indexOf(t) < 0) cands.push(t); }
+    var uniform = lineRecs.every(function (r) { return r.amount === lineRecs[0].amount; });
+    if (uniform && formula) {
+      var A = lineRecs[0].amount;
+      var excl = '', core = formula;
+      var xm = core.match(/\{-[^{}]*\}\s*$/);
+      if (xm) { excl = xm[0].trim(); core = core.slice(0, xm.index).trim(); }
+      core = core.replace(/\s*(?:\/-|ကျပ်)\s*$/, '');
+      var bur = function (s) {
+        return String(s).split('').map(function (c) {
+          return (c >= '0' && c <= '9') ? BUR[Number(c)] : c;
+        }).join('');
+      };
+      var variants = [String(A), fmt(A), bur(A), bur(fmt(A))]
+        .filter(function (v, i, a) { return a.indexOf(v) === i; })
+        .sort(function (a, b) { return b.length - a.length; });
+      variants.forEach(function (v) {
+        if (core.slice(-v.length) !== v) return;
+        var rawBase = core.slice(0, core.length - v.length);
+        var base = rawBase.replace(/[\s.,~\/_*'"\-•`´;=()\[\]{}]+$/, '');
+        if (base) add(base + '=' + A + excl);
+        var baseR = base.replace(/(?:r|R|@|အာ)$/, '')
+          .replace(/[\s.,~\/_*'"\-•`´;=()\[\]{}]+$/, '');
+        if (baseR && baseR !== base) add(baseR + '=' + A + excl);
+        // Reverse form kept as reverse (no comma): '123r3,000' -> '123r3000'.
+        var markerBase = rawBase.replace(/\s+$/, '');
+        if (/(?:r|R|@|အာ|\*\*?)$/.test(markerBase)) add(markerBase + A + excl);
+      });
+      // Bare inherited line ('100' straight / '864' perms, amount only
+      // in the records) and အကျွံ-deduct records (formula = number).
+      if (/^[0-9၀-၉]{3}$/.test(formula)) {
+        add(formula + '=' + A);
+        add(formula + 'r' + A);
+      }
+    }
+    add(formula);
+    for (var i = 0; i < cands.length; i++) if (exact(cands[i])) return cands[i];
+    return lineRecs.map(function (r) { return r.number + '=' + r.amount; }).join('\n');
+  }
+  window.voucherCopyLine = voucherCopyLine; // harness + console
   function copyVoucherText(text, btn) {
     var old = btn ? btn.textContent : '';
     function done(ok) {
@@ -1373,7 +1424,6 @@ function scanSpdPost(blob,app,headers,onRetry){
       navigator.clipboard.writeText(text).then(function () { done(true); }, function () { fallback(); });
     } else fallback();
   }
-  $('voucherPerson').addEventListener('change', renderVoucher);
   function toteSetOf(s) {
     if (!s.winning) return null;
     var set = {};
@@ -1383,57 +1433,272 @@ function scanSpdPost(blob,app,headers,onRetry){
     if (wv < 999) set[String(wv + 1).padStart(3, '0')] = 1;
     return set;
   }
+  var voucherNavPid = null, voucherNavSess = null; // v60 per-person file list, no dropdown
+  var vshareModels = {};
+  function buildVoucherReceiptModel(no) {
+    var m = vshareModels[no];
+    if (!m) return null;
+    return {
+      title: '🧾 ဘောက်ချာ',
+      sub: fmtDate(m.date) + ' · NO ' + m.no,
+      sections: [{ head: m.person, groups: m.groups.map(function (g) { return { label: g.label, rows: g.rows, total: '' }; }) }],
+      total: m.total
+    };
+  }
+  function drawReceiptImage(model) {
+    try {
+      if (!model || typeof document === 'undefined') return null;
+      var canvas = document.createElement('canvas');
+      var ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      var W = 600, PAD = 30, LW = W - PAD * 2;
+      var fontTitle = 'bold 36px sans-serif';
+      var fontSub = '26px sans-serif';
+      var fontHead = 'bold 31px sans-serif';
+      var fontLabel = '27px sans-serif';
+      var fontRow = '30px monospace';
+      var fontTotal = 'bold 33px sans-serif';
+      var left = function (text, y, font) { ctx.font = font; ctx.textAlign = 'left'; ctx.fillText(text, PAD, y); };
+      var right = function (text, y, font) { ctx.font = font; ctx.textAlign = 'right'; ctx.fillText(text, PAD + LW, y); };
+      var center = function (text, y, font) { ctx.font = font; ctx.textAlign = 'center'; ctx.fillText(text, W / 2, y); };
+      var sep = function (y) {
+        ctx.strokeStyle = '#000'; ctx.lineWidth = 2;
+        if (ctx.setLineDash) ctx.setLineDash([8, 6]);
+        ctx.beginPath(); ctx.moveTo(PAD, y); ctx.lineTo(PAD + LW, y); ctx.stroke();
+        if (ctx.setLineDash) ctx.setLineDash([]);
+      };
+      var lines = [];
+      var add = function (h, fn) { lines.push({ h: h, fn: fn }); };
+      var fitFont = function (font, text, maxW) {
+        if (!ctx.measureText) return font;
+        var f = font;
+        var m = f.match(/(\d+)px/);
+        var size = m ? parseInt(m[1], 10) : 30;
+        ctx.font = f;
+        while (size > 18 && ctx.measureText(text).width > maxW) {
+          size -= 2;
+          f = font.replace(/(\d+)px/, size + 'px');
+          ctx.font = f;
+        }
+        return f;
+      };
+      add(48, function (y) { center(model.title, y + 37, fontTitle); });
+      if (model.sub) add(36, function (y) { center(model.sub, y + 28, fontSub); });
+      add(16, function (y) { sep(y + 8); });
+      model.sections.forEach(function (sec, si) {
+        if (si > 0) add(16, function (y) { sep(y + 8); });
+        if (sec.head) add(42, function (y) { left(sec.head, y + 32, fitFont(fontHead, sec.head, LW)); });
+        sec.groups.forEach(function (g) {
+          if (g.label) add(36, function (y) { left(g.label, y + 28, fontLabel); });
+          g.rows.forEach(function (r) { add(38, function (y) { left(r.num, y + 30, fitFont(fontRow, r.num, r.amt ? LW * 0.62 : LW)); if (r.amt) right(r.amt, y + 30, fontRow); }); });
+          if (g.total) add(46, function (y) { sep(y + 6); left('Total', y + 36, fontTotal); right(g.total, y + 36, fontTotal); });
+        });
+      });
+      if (model.total) {
+        add(18, function (y) { sep(y + 9); });
+        add(48, function (y) { left('စုစုပေါင်း', y + 37, fontTotal); right(model.total, y + 37, fontTotal); });
+      }
+      var H = PAD * 2 + lines.reduce(function (s, l) { return s + l.h; }, 0);
+      canvas.width = W; canvas.height = H;
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.strokeRect(6, 6, W - 12, H - 12);
+      ctx.fillStyle = '#000';
+      var y = PAD;
+      lines.forEach(function (l) { l.fn(y); y += l.h; });
+      var url = canvas.toDataURL('image/png');
+      return (typeof url === 'string' && url.indexOf('data:image/png') === 0 && url.length > 100) ? url : null;
+    } catch (e) { return null; }
+  }
+  function dataUrlToBlob(dataUrl) {
+    var comma = dataUrl.indexOf(',');
+    var b64 = comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl;
+    var bin = atob(b64);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type: 'image/png' });
+  }
+  // Share order: (a) APK bridge DeviceBridge.shareText FIRST —
+  // navigator.share does NOT exist in a bare file:// WebView, so a JS
+  // Share would only ever copy in the APK; (b) Web Share (Chrome/https);
+  // (c) copy fallback. A cancelled Web Share sheet returns 'cancelled'
+  // without falling through to copy — the user chose not to share.
+  // v2.19 (Pho Dec 9): NO text feedback on the Share button — it keeps its
+  // icon always; the share sheet opening is the feedback. The old
+  // textContent swap stranded mystery text on the icon button.
+  function shareTextBest(text, title, btn) {
+    if (typeof window !== 'undefined' && window.DeviceBridge && typeof window.DeviceBridge.shareText === 'function') {
+      try { window.DeviceBridge.shareText(text); return Promise.resolve('bridge'); } catch (e) { /* fall through */ }
+    }
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      return navigator.share({ title: title, text: text }).then(function () { return 'web'; }, function () { return 'cancelled'; });
+    }
+    copyVoucherText(text, btn);
+    return Promise.resolve('copy');
+  }
+  function shareImageBest(dataUrl, fileName, text, title, btn) {
+    if (typeof window !== 'undefined' && window.DeviceBridge && typeof window.DeviceBridge.shareImage === 'function') {
+      try { if (window.DeviceBridge.shareImage(dataUrl, fileName)) { return Promise.resolve('bridge-image'); } } catch (e) { /* fall through */ }
+    }
+    try {
+      if (typeof navigator !== 'undefined' && navigator.share && navigator.canShare) {
+        var FileCtor = (typeof File !== 'undefined') ? File : (typeof window !== 'undefined' ? window.File : undefined);
+        if (FileCtor) {
+          var file = new FileCtor([dataUrlToBlob(dataUrl)], fileName, { type: 'image/png' });
+          if (navigator.canShare({ files: [file] })) {
+            return navigator.share({ files: [file], title: title }).then(function () { return 'web-image'; }, function () { return 'cancelled'; });
+          }
+        }
+      }
+    } catch (e) { /* File construction failed — fall through to text share */ }
+    return shareTextBest(text, title, btn);
+  }
+  function shareVoucherBatch(no, btn) {
+    var text = vcopyTexts[no];
+    if (!text) return Promise.resolve('no-voucher');
+    var model = buildVoucherReceiptModel(no);
+    var dataUrl = model ? drawReceiptImage(model) : null;
+    if (dataUrl) return shareImageBest(dataUrl, 'voucher.png', text, '🧾 ဘောက်ချာ', btn);
+    return shareTextBest(text, '🧾 ဘောက်ချာ', btn);
+  }
+  function printVoucherBatch(no, btn) {
+    var m = vshareModels[no];
+    var area = $('printArea');
+    if (!m || !area) return false;
+    var body = '';
+    (m.printGroups || m.groups).forEach(function (g) {
+      body += '<div class="pr-batch">' + esc(g.label) + '</div>' +
+        '<table class="pr-table"><thead><tr><th>ဂဏန်း</th><th>ပမာဏ</th></tr></thead><tbody>' +
+        g.rows.map(function (r) { return '<tr><td>' + esc(r.num) + '</td><td>' + esc(r.amt) + '</td></tr>'; }).join('') +
+        '</tbody></table>';
+    });
+    area.innerHTML =
+      '<div class="print-receipt">' +
+        '<div class="pr-title">🧾 ဘောက်ချာ</div>' +
+        '<div class="pr-sub">' + esc(fmtDate(m.date)) + ' · NO ' + m.no + '</div>' +
+        '<div class="pr-line"></div>' +
+        '<div class="pr-player">' + esc(m.person) + '</div>' + body +
+        '<div class="pr-line"></div>' +
+        '<div class="pr-total"><span>စုစုပေါင်း</span><span>' + esc(m.total) + '</span></div>' +
+      '</div>';
+    window.print();
+    return true;
+  }
+  window.drawReceiptImage = drawReceiptImage; // harness + console
+  window.shareImageBest = shareImageBest; // harness + console
+  window.shareTextBest = shareTextBest; // harness + console
+  window.buildVoucherReceiptModel = buildVoucherReceiptModel; // harness + console
+  window.shareVoucherBatch = shareVoucherBatch; // harness + console
+  window.renderVoucher = renderVoucher; // harness + console
+  window.printVoucherBatch = printVoucherBatch; // harness + console
   function renderVoucher() {
     var s = sess();
-    var vtset = toteSetOf(s);
-    var pid = $('voucherPerson').value;
     var box = $('voucherBox');
-    if (!pid) { box.innerHTML = '<div class="empty">လူ မရှိသေး</div>'; return; }
-    var recs = sessRecords().filter(function (r) { return r.personId === pid; });
-    if (!recs.length) { box.innerHTML = '<div class="empty">စာရင်း မရှိသေး</div>'; return; }
-    var batches = {};
-    recs.forEach(function (r) { (batches[r.batchNo] = batches[r.batchNo] || []).push(r); });
-    var html = '';
-    Object.keys(batches).map(Number).sort(function (a, b) { return a - b; }).forEach(function (bn) {
-      var rows = batches[bn];
+    if (!box) return;
+    if (voucherNavSess !== s.id) { voucherNavPid = null; voucherNavSess = s.id; }
+    var recsAll = sessRecords();
+    function fileCard(key, name, cls, rs, comm, pctLabel) {
+      if (!rs.length) return '';
+      var nos = {}; rs.forEach(function (r) { nos[r.batchNo] = 1; });
+      var total = rs.reduce(function (a, r) { return a + r.amount; }, 0);
+      return '<button type="button" class="vfile" data-vpid="' + esc(key) + '">' +
+        '<span class="vfile-head"><span class="vfile-name' + cls + '">' + esc(name) + '</span>' +
+        '<span class="vfile-count">ဘောက်ချာ ' + Object.keys(nos).length + ' စောင်</span></span>' +
+        '<span class="vfile-nums">' +
+        '<span><small>တက်ငွေ</small><b>' + fmt(total) + '</b></span>' +
+        '<span><small>ကော်' + pctLabel + '</small><b>' + fmt(comm) + '</b></span>' +
+        '<span><small>ကျန်ငွေ</small><b>' + fmt(total - comm) + '</b></span></span></button>';
+    }
+    // Level 1: per-person file cards, Agent's OWN bettors only
+    // (akan orange, very bottom). No dropdown (Pho Dec 22).
+    var cur = voucherNavPid ? person(voucherNavPid) : null;
+    if (cur && cur.role === 'agent') cur = null;
+    var curRecs = cur ? recsAll.filter(function (r) { return r.personId === cur.id; }) : [];
+    if (!cur || !curRecs.length) {
+      voucherNavPid = null;
+      var own = agentVisiblePeople().slice().sort(function (a, b) {
+        return (a.role === 'akan' ? 1 : 0) - (b.role === 'akan' ? 1 : 0);
+      });
+      var files = own.map(function (p) {
+        var rs = recsAll.filter(function (r) { return r.personId === p.id; });
+        var total = rs.reduce(function (a, r) { return a + r.amount; }, 0);
+        var pct = Number(p.commission) || 0;
+        return fileCard(p.id, p.name + (p.role === 'akan' ? ' (အကန်)' : ''),
+          p.role === 'akan' ? ' akan' : '', rs, Math.round(total * pct / 100), ' ' + pct + '%');
+      }).join('');
+      box.innerHTML = files || '<div class="empty">စာရင်း မရှိသေး</div>';
+      box.querySelectorAll('.vfile').forEach(function (btn) {
+        btn.addEventListener('click', function () { voucherNavPid = btn.getAttribute('data-vpid'); renderVoucher(); });
+      });
+      return;
+    }
+    // Level 2: NO batches, ok = acked by Master.
+    var displayName = cur.name + (cur.role === 'akan' ? ' (အကန်)' : '');
+    var bmap = {};
+    curRecs.forEach(function (r) { (bmap[r.batchNo] = bmap[r.batchNo] || []).push(r); });
+    var batches = Object.keys(bmap).map(Number).sort(function (a, b) { return a - b; }).map(function (bn) {
       var lines = [], seen = {};
-      rows.forEach(function (r) {
+      bmap[bn].forEach(function (r) {
         if (!seen[r.lineId]) { seen[r.lineId] = []; lines.push(seen[r.lineId]); }
         seen[r.lineId].push(r);
       });
-      var body = '', total = 0, tlines = [];
-      lines.forEach(function (lineRecs, li) {
+      return { no: bn, lines: lines,
+        ok: !!state.ackKeys[ackKey(s.id, (bmap[bn][0] && bmap[bn][0].agentId) || state.agentCode, cur.id, bn)] };
+    });
+    var vtset = toteSetOf(s);
+    var html = '<button type="button" class="vback" id="voucherBack">‹ ' + esc(displayName) + ' ဘောက်ချာများ</button>' +
+      '<div class="vperson' + (cur.role === 'akan' ? ' akan' : '') + '">' + esc(displayName) + '</div>';
+    batches.forEach(function (b) {
+      var key = voucherNavPid + ':' + b.no;
+      var body = '<thead><tr><th>ဂဏန်း</th><th>ပမာဏ</th></tr></thead><tbody>', total = 0, tlines = [];
+      b.lines.forEach(function (lineRecs, li) {
         var lt = lineRecs.reduce(function (a, r) { return a + r.amount; }, 0);
         total += lt;
+        var multi = lineRecs[0].isFormula || lineRecs.length > 1;
         var label = esc(lineRecs[0].formula);
-        if (lineRecs[0].isFormula || lineRecs.length > 1) label += ' (' + lineRecs.length + ')';
-        var tlabel = lineRecs[0].formula;
-        if (lineRecs[0].isFormula || lineRecs.length > 1) tlabel += ' (' + lineRecs.length + ')';
-        tlines.push(tlabel + ' ' + fmt(lt));
-        var xid = 'x' + bn + '-' + li;
+        var amt = (multi ? '(' + lineRecs.length + ') ' : '') + fmt(lt);
+        tlines.push(voucherCopyLine(lineRecs)); // equals form 253=3000, no duplicate total
+        var xid = 'x' + b.no + '-' + li;
         var rowCls = 'vline';
         if (s.winning && lineRecs.some(function (r) { return r.number === s.winning; })) rowCls += ' vwin';
         else if (vtset && lineRecs.some(function (r) { return vtset[r.number]; })) rowCls += ' vtote';
         body += '<tr class="' + rowCls + '" data-x="' + xid + '" data-line="' + lineRecs[0].lineId + '"><td class="frm">' + label + '</td>' +
-          '<td class="amt">' + fmt(lt) + '</td></tr>';
+          '<td class="amt">' + amt + '</td></tr>';
         var chips = lineRecs.map(function (r) {
           var cc = (s.winning && r.number === s.winning) ? ' class="w"' : (vtset && vtset[r.number]) ? ' class="t"' : '';
           return '<span' + cc + '>' + r.number + ' · ' + fmt(r.amount) + '</span>';
         }).join('');
         body += '<tr id="' + xid + '" style="display:none"><td class="xpand" colspan="2"><div class="xgrid">' + chips + '</div></td></tr>';
       });
-      body += '<tr class="vtot"><td colspan="2">Total ' + fmt(total) + '</td></tr>';
-      vcopyTexts[bn] = ($('voucherPerson').selectedOptions[0] ? $('voucherPerson').selectedOptions[0].textContent : '') + '\n' + (s.date || '') + '\nNO ' + bn + '\n' + tlines.join('\n') + '\nTotal ' + fmt(total);
-      var okHere = !!state.ackKeys[ackKey(s.id, (rows[0] && rows[0].agentId) || state.agentCode, pid, bn)];
-      html += '<div class="vbatch"><div class="vhead">NO ' + bn + (okHere ? ' <span class="pos">ok</span>' : '') + '<button class="vcopy" data-no="' + bn + '" style="float:right;background:#3a3b41;color:#ffd970;border:1px solid #55565e;border-radius:6px;padding:2px 10px;font-size:12px;font-weight:700">Copy</button></div>' +
+      body += '<tr class="vtot"><td><span class="vbtns vbtns-total"><button class="vbtn vshare" data-no="' + esc(key) + '" aria-label="မျှဝေမည်" title="မျှဝေမည်">📤</button><button class="vbtn vprint" data-no="' + esc(key) + '" aria-label="ပုံနှိပ်မည်" title="ပုံနှိပ်မည်">🖨️</button></span></td><td class="amt">Total ' + fmt(total) + '</td></tr></tbody>';
+      vcopyTexts[key] = displayName + '\n' + (s.date || '') + '\nNO ' + b.no + '\n' + tlines.join('\n') + '\nTotal ' + fmt(total);
+      vshareModels[key] = {
+        person: displayName, date: s.date || '', no: b.no, total: fmt(total),
+        groups: b.lines.map(function (lineRecs, li) {
+          return { label: '', rows: tlines[li].split('\n').map(function (t) { return { num: t, amt: '' }; }) };
+        }),
+        printGroups: b.lines.map(function (lineRecs) {
+          var lb = lineRecs[0].formula;
+          if (lineRecs[0].isFormula || lineRecs.length > 1) lb += ' (' + lineRecs.length + ')';
+          return { label: lb, rows: lineRecs.map(function (r) { return { num: r.number, amt: fmt(r.amount) }; }) };
+        })
+      };
+      html += '<div class="vbatch"><div class="vhead"><span>NO ' + b.no + (b.ok ? ' <span class="pos">ok</span>' : '') + '</span><button class="vbtn vcopy vcopy-head" data-no="' + esc(key) + '" aria-label="Copy" title="Copy">Copy</button></div>' +
         '<table class="vt">' + body + '</table></div>';
     });
     box.innerHTML = html;
+    var back = $('voucherBack');
+    if (back) back.addEventListener('click', function () { voucherNavPid = null; renderVoucher(); });
     box.querySelectorAll('.vcopy').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var t = vcopyTexts[btn.getAttribute('data-no')];
         if (t) copyVoucherText(t, btn);
       });
+    });
+    box.querySelectorAll('.vshare').forEach(function (btn) {
+      btn.addEventListener('click', function () { shareVoucherBatch(btn.getAttribute('data-no'), btn); });
+    });
+    box.querySelectorAll('.vprint').forEach(function (btn) {
+      btn.addEventListener('click', function () { printVoucherBatch(btn.getAttribute('data-no'), btn); });
     });
     box.querySelectorAll('.vline').forEach(function (tr) {
       tr.addEventListener('click', function () {
