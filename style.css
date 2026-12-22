@@ -173,3 +173,139 @@ table.vt tr.vtote td.frm { color: #ffd94a; }
    overflow/cut off right side in preview/badbox/voucher. */
 .prev, #badbox, .vline, .vbatch, .sheetTitle { overflow-wrap:anywhere; word-break:break-all; }
 textarea.ta.board { overflow-wrap:anywhere; }
+
+/* v100: Offline v2.51 ကြီးငယ်/voucher/drawer styles */
+/* v2.18 — Pho Dec 9 13:57, from his 3D screenshot (FINAL model): each
+   voucher header has "NO n" + a "Copy" TEXT button (gold pill, top right;
+   Copy lives ONLY here). Each Total row has Share + Print icons ONLY in the
+   LEFT cell (no text, NO Copy icon) and "Total {amount}" in the RIGHT cell.
+   Total-row icons are small (~22px), compact tap targets, icon-only. */
+.vhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.vhead .vcopy-head { background: linear-gradient(150deg, #ecc95a, #c39b27); color: #17181c; border: none; border-radius: 20px; padding: 5px 14px; font-size: 13px; font-weight: 800; cursor: pointer; flex: none; }
+.vhead .vcopy-head:active { background: #c9a227; }
+table.vt tr.vtot td:first-child { text-align: left; white-space: nowrap; }
+.vbtns-total { display: inline-flex; gap: 6px; vertical-align: middle; }
+.vbtns-total .vbtn { width: 34px; height: 30px; flex: none; background: #3a3b41; color: #ffd970; border: 1px solid #55565e; border-radius: 6px; padding: 0; font-size: 22px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.vbtns-total .vbtn:active { background: #c9a227; color: #17181c; }
+
+/* v2.14 — print-only receipt (Pho Dec 9: Print must REALLY print to the
+   actual printer, no shell — window.print() opens the system dialog). */
+#printArea { display: none; }
+@media print {
+  body { background: #fff !important; color: #000 !important; }
+  body > *:not(#printArea) { display: none !important; }
+  #printArea { display: block !important; }
+  .print-receipt { font-family: ui-monospace, Menlo, Consolas, monospace; color: #000; max-width: 320px; margin: 0 auto; padding: 8px; font-size: 14px; line-height: 1.9; }
+  .pr-title { font-size: 20px; font-weight: 800; text-align: center; }
+  .pr-sub { text-align: center; font-size: 13px; }
+  .pr-line { border-top: 2px dashed #000; margin: 8px 0; }
+  .pr-player { font-size: 16px; font-weight: 800; margin-top: 6px; }
+  .pr-batch { font-size: 13px; font-weight: 700; margin-top: 4px; color: #333; }
+  .pr-table { width: 100%; border-collapse: collapse; margin: 4px 0 8px; font-size: 13px; color: #000; }
+  .pr-table th, .pr-table td { border: 1px solid #000; padding: 4px 8px; text-align: center; }
+  .pr-table thead th { font-weight: 800; background: #eee; }
+  .pr-total { display: flex; justify-content: space-between; font-size: 16px; font-weight: 800; }
+}
+
+/* Notice formula guide (Pho Oct 25) */
+.nh { margin: 14px 0 4px; font-size: 15px; color: #e8c84a; }
+.nintro { font-size: 13.5px; color: #cfcfcf; line-height: 1.65; }
+.gex { background: #232429; border: 1px solid #3a3b41; border-radius: 8px; padding: 8px 10px; margin: 6px 0; font-size: 14px; }
+.gex b { color: #e8c84a; }
+
+/* Long-line fix (Pho Dec 21): unbroken long formula must wrap, never
+   overflow/cut off right side in preview/badbox/voucher. */
+.prev, #badbox, .vline, .vbatch, .sheetTitle { overflow-wrap:anywhere; word-break:break-all; }
+textarea.ta.board { overflow-wrap:anywhere; }
+
+/* ကြီးငယ် v2.46 (Pho Dec 22, 2D sample): Limit box + လည်ဂျာ|အကျွံ */
+.kyi-limit{display:flex;align-items:center;gap:14px;justify-content:center;background:#1d2b2e;border:1px solid #2e4a4f;border-radius:999px;padding:8px 18px;margin:4px auto 12px;max-width:340px;color:#9a9a9a;font-weight:700}
+.kyi-limit input{background:transparent;border:0;outline:0;color:#4fc3e8;font-size:26px;font-weight:800;width:140px;text-align:center}
+.kyi-split{display:flex;gap:8px;align-items:stretch}
+.kyi-half{flex:1 1 0;min-width:0;background:#1e1d20;border:1px solid #49402c;border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.kyi-head{text-align:center;font-size:19px;font-weight:800;padding:9px 4px;border-bottom:1px solid #3a3b41}
+.kyi-half.ledger .kyi-head{color:#7ee2a0}.kyi-half.over .kyi-head{color:#ff7a7a}
+.kyi-scroll{overflow-y:auto;max-height:52vh;flex:1}
+.kyi-scroll table{width:100%;border-collapse:collapse;font-size:15px}
+.kyi-scroll th{color:#4fc3e8;text-align:left;padding:6px 10px;border-bottom:1px dashed #3a3b41;position:sticky;top:0;background:#1e1d20}
+.kyi-scroll th:last-child,.kyi-scroll td:last-child{text-align:right}
+.kyi-scroll td{padding:6px 10px;border-bottom:1px dashed #2c2d33}
+.kyi-half.ledger td:last-child{color:#7ee2a0;font-weight:700}
+.kyi-half.over td:last-child{color:#ff7a7a;font-weight:700}
+.kyi-foot{border-top:1px solid #3a3b41;padding:9px 10px}
+.kyi-trow{display:flex;justify-content:space-between;font-weight:800;color:#d9b83c;font-size:15px;margin-bottom:5px}
+.kyi-trow span:first-child{color:#ececec}
+.kyi-actions{display:flex;gap:6px;margin-top:7px}
+.kyi-actions button{flex:1;background:#2e2b23;border:1px solid #7d683a;color:#d9b83c;border-radius:10px;padding:10px 2px;font-weight:800;font-size:14px;cursor:pointer}
+.kyi-actions button.deduct{background:#3a2326;border-color:#8a3a42;color:#ff9a9a}
+
+/* ကြီးငယ် v2.47 fix (Pho screenshot Dec 22): panes overlapped Limit box,
+   headers duplicated visually, footer cut at bottom. Root cause: scroll
+   area max-height:52vh + footers pushed total past viewport; sticky th
+   painted over. Fix: section is a fixed-height flex column — backrow and
+   Limit never shrink, split takes remaining height, each pane scrolls
+   internally (min-height:0), footer always visible above safe-area. */
+#sec-kyingal.on{display:flex;flex-direction:column;height:calc(100dvh - 62px);padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+#sec-kyingal .backrow{flex:none}
+.kyi-limit{flex:none;position:relative;z-index:2;margin-bottom:10px}
+.kyi-split{flex:1 1 auto;min-height:0}
+.kyi-half{min-height:0}
+.kyi-head{flex:none;padding:7px 4px;font-size:18px}
+.kyi-scroll{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.kyi-scroll th{position:sticky;top:0;z-index:1}
+.kyi-foot{flex:none;padding:7px 9px}
+.kyi-actions button{padding:9px 2px}
+#kyiStatus{flex:none;min-height:0;margin-top:4px}
+
+/* v2.47 compact (Pho: shrink unnecessary text, show many records) */
+#sec-kyingal{padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+#sec-kyingal .backrow{margin-bottom:6px}
+#sec-kyingal .backrow h2{font-size:15px}
+.kyi-limit{padding:4px 14px;margin-bottom:7px;font-size:13px}
+.kyi-limit input{font-size:20px;width:110px}
+.kyi-split{gap:6px}
+.kyi-head{font-size:15px;padding:5px 2px}
+.kyi-scroll table{font-size:13.5px}
+.kyi-scroll th{padding:4px 8px;font-size:12.5px}
+.kyi-scroll td{padding:3.5px 8px}
+.kyi-foot{padding:5px 8px}
+.kyi-trow{font-size:13.5px;margin-bottom:2px}
+.kyi-actions{margin-top:4px}
+.kyi-actions button{padding:7px 2px;font-size:13px}
+
+/* v2.47b (Pho marked boxes): Limit beside title top; pane headers small */
+.kyi-top{align-items:center}
+.kyi-top .kyi-limit{margin:0 0 0 auto;max-width:none;padding:3px 12px;gap:8px}
+.kyi-top .kyi-limit input{width:90px;font-size:19px}
+.kyi-head{font-size:14px;padding:4px 2px}
+
+/* v2.49 voucher person files (2D sample) */
+.vfile{display:block;width:100%;text-align:left;background:#232429;border:1px solid #3a3b41;border-radius:12px;padding:10px 12px;margin-bottom:9px;color:#ececec;cursor:pointer}
+.vfile-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.vfile-name{font-weight:800;font-size:15.5px}.vfile-name.akan,.vperson.akan{color:#fb923c}
+.vfile-count{flex:none;border:1px solid #c9a227;color:#e8c84a;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
+.vfile-nums{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px}
+.vfile-nums span{display:flex;flex-direction:column}.vfile-nums small{color:#9a9a9a;font-size:11.5px}.vfile-nums b{font-size:14.5px}
+.vback{background:#232429;border:1px solid #3a3b41;color:#ececec;border-radius:10px;padding:8px 12px;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:10px}
+.vperson{font-weight:800;font-size:17px;color:#7dd3fc;margin:2px 2px 10px}
+table.vt th{border:1px solid #33343a;padding:7px 9px;background:#1e2a3a;color:#7dd3fc;font-size:13.5px;text-align:left}
+table.vt th:last-child{text-align:right}
+
+
+/* v2.51 left drawer (Pho Dec 22: ဆက်တင် + ဖော်မြူလာ ဘယ်ဘက်၊ ထိမှပေါ် —
+   2D Master drawer ပုံစံ). Hidden off-canvas left; ☰ tap slides it in
+   over a backdrop, backdrop/item tap closes. Home keeps 6 tiles only. */
+.drawerBtn{flex:none;background:none;border:none;color:#ececec;width:42px;height:42px;font-size:22px;font-weight:800;cursor:pointer;line-height:1;margin-right:2px}
+.hdr .brand{flex:1}
+.drawerScrim{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:70;opacity:0;pointer-events:none;transition:opacity .22s}
+.drawerScrim.open{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;left:0;bottom:0;width:min(78vw,300px);background:#17181c;border-right:1px solid #3a3325;z-index:71;transform:translateX(-105%);transition:transform .22s ease;box-shadow:8px 0 28px rgba(0,0,0,.5)}
+.drawer.open{transform:translateX(0)}
+.drawerHead{padding:20px 18px 14px;border-bottom:1px solid #3a3325}
+.drawerHead h3{font-size:17px}
+.drawerHead p{font-size:12px;color:#9a9a9a;margin-top:3px}
+.drawerMenu{padding:10px 0}
+.drawerItem{display:flex;align-items:center;gap:14px;padding:14px 20px;font-size:15.5px;font-weight:600;cursor:pointer}
+.drawerItem:active{background:#232429}
+
+table.vt td{width:50%}table.vt td.amt{width:50%}
