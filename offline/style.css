@@ -267,3 +267,43 @@ textarea.ta.board { overflow-wrap:anywhere; }
 .kyi-actions{display:flex;gap:6px;margin-top:7px}
 .kyi-actions button{flex:1;background:#2e2b23;border:1px solid #7d683a;color:#d9b83c;border-radius:10px;padding:10px 2px;font-weight:800;font-size:14px;cursor:pointer}
 .kyi-actions button.deduct{background:#3a2326;border-color:#8a3a42;color:#ff9a9a}
+
+/* ကြီးငယ် v2.47 fix (Pho screenshot Dec 22): panes overlapped Limit box,
+   headers duplicated visually, footer cut at bottom. Root cause: scroll
+   area max-height:52vh + footers pushed total past viewport; sticky th
+   painted over. Fix: section is a fixed-height flex column — backrow and
+   Limit never shrink, split takes remaining height, each pane scrolls
+   internally (min-height:0), footer always visible above safe-area. */
+#sec-kyingal.on{display:flex;flex-direction:column;height:calc(100dvh - 62px);padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+#sec-kyingal .backrow{flex:none}
+.kyi-limit{flex:none;position:relative;z-index:2;margin-bottom:10px}
+.kyi-split{flex:1 1 auto;min-height:0}
+.kyi-half{min-height:0}
+.kyi-head{flex:none;padding:7px 4px;font-size:18px}
+.kyi-scroll{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.kyi-scroll th{position:sticky;top:0;z-index:1}
+.kyi-foot{flex:none;padding:7px 9px}
+.kyi-actions button{padding:9px 2px}
+#kyiStatus{flex:none;min-height:0;margin-top:4px}
+
+/* v2.47 compact (Pho: shrink unnecessary text, show many records) */
+#sec-kyingal{padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+#sec-kyingal .backrow{margin-bottom:6px}
+#sec-kyingal .backrow h2{font-size:15px}
+.kyi-limit{padding:4px 14px;margin-bottom:7px;font-size:13px}
+.kyi-limit input{font-size:20px;width:110px}
+.kyi-split{gap:6px}
+.kyi-head{font-size:15px;padding:5px 2px}
+.kyi-scroll table{font-size:13.5px}
+.kyi-scroll th{padding:4px 8px;font-size:12.5px}
+.kyi-scroll td{padding:3.5px 8px}
+.kyi-foot{padding:5px 8px}
+.kyi-trow{font-size:13.5px;margin-bottom:2px}
+.kyi-actions{margin-top:4px}
+.kyi-actions button{padding:7px 2px;font-size:13px}
+
+/* v2.47b (Pho marked boxes): Limit beside title top; pane headers small */
+.kyi-top{align-items:center}
+.kyi-top .kyi-limit{margin:0 0 0 auto;max-width:none;padding:3px 12px;gap:8px}
+.kyi-top .kyi-limit input{width:90px;font-size:19px}
+.kyi-head{font-size:14px;padding:4px 2px}

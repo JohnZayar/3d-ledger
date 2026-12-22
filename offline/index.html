@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>3D Master</title>
-<link rel="stylesheet" href="style.css?v=45">
+<link rel="stylesheet" href="style.css?v=46">
 </head>
 <body>
 <div class="app">
@@ -169,8 +169,7 @@
 
   <!-- ကြီးငယ် (Pho Dec 22: 2D sample — Limit + လည်ဂျာ|အကျွံ 2 panes) -->
   <section class="sec" id="sec-kyingal">
-    <div class="backrow"><span class="back" data-go="home">&larr;</span><h2>⚖️ ကြီးငယ်</h2></div>
-    <label class="kyi-limit"><span>Limit</span><input id="kyiLimit" type="number" inputmode="numeric" min="0" autocomplete="off"></label>
+    <div class="backrow kyi-top"><span class="back" data-go="home">&larr;</span><h2>⚖️ ကြီးငယ်</h2><label class="kyi-limit"><span>Limit</span><input id="kyiLimit" type="number" inputmode="numeric" min="0" autocomplete="off"></label></div>
     <div class="kyi-split" id="kyiSplit"></div>
     <div class="status" id="kyiStatus"></div>
   </section>
@@ -178,7 +177,7 @@
   <!-- ဆက်တင် -->
   <section class="sec" id="sec-settings">
     <div class="backrow"><span class="back" data-go="home">&larr;</span><h2>ဆက်တင်</h2></div>
-    <div class="setrow"><span>App Version</span><b>Offline v2.46</b></div>
+    <div class="setrow"><span>App Version</span><b>Offline v2.47</b></div>
     <div class="setrow"><span>ပေါက်သီး</span><button class="sbtn" data-go="win">ဖွင့်မည်</button></div>
     <div class="setrow"><span>အချုပ်</span><button class="sbtn" data-go="daily">ဖွင့်မည်</button></div>
     <div class="setrow"><span>ဒိုင်ပိတ်</span><button class="sbtn" data-go="blocked">ဖွင့်မည်</button></div>
@@ -309,7 +308,7 @@
 <div id="printArea" aria-hidden="true"></div>
 <!-- All static elements must stay ABOVE these scripts: app.js wires buttons at load time, so anything below never gets listeners (lineMenu buttons were dead, Oct 25). -->
 <script src="parser3d.js?v=49"></script>
-<script src="app.js?v=60"></script>
+<script src="app.js?v=61"></script>
 <div id="gate" class="gate" style="display:none"></div>
 <script src="gate.js"></script>
 
